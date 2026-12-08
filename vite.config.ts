@@ -1,4 +1,7 @@
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 import { defineConfig } from 'vite';
 
 // BASE_PATH is set by the Pages deploy (e.g. /WaterMap/); local dev serves from /.

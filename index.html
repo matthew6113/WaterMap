@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Upstream · Where your tap water comes from</title>
+    <meta name="description" content="Enter a ZIP code to see which utility serves your tap, where it draws water, who it buys from, and how far upstream it all begins." />
+    <meta name="theme-color" content="#0a1420" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c5 7 9 11.5 9 16.5A9 9 0 0 1 7 19.5C7 14.5 11 10 16 3z' fill='%234fd1e8'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="map" aria-label="Map of US rivers and drinking-water sources" role="application"></div>
+
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Upstream home">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c5 7 9 11.5 9 16.5A9 9 0 0 1 7 19.5C7 14.5 11 10 16 3z" /></svg>
+        <span>Upstream</span>
+      </a>
+      <div id="search" class="search">
+        <form role="search" autocomplete="off">
+          <label class="sr-only" for="q">Search a ZIP code or town</label>
+          <input id="q" name="q" type="search" placeholder="Enter a ZIP code or town" inputmode="search"
+                 aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false" />
+          <button type="button" class="locate" data-locate title="Use my location" aria-label="Use my location">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="7.5" fill="none" /></svg>
+          </button>
+          <button type="submit" class="go">Trace</button>
+        </form>
+        <ul id="suggestions" role="listbox" hidden></ul>
+        <p class="search-status" data-status role="status" hidden></p>
+      </div>
+      <nav class="links">
+        <a href="about.html">About</a>
+        <a href="sources.html">Sources</a>
+      </nav>
+    </header>
+
+    <section class="intro" aria-labelledby="intro-title">
+      <p class="eyebrow">Drinking water, traced</p>
+      <h1 id="intro-title" class="display">Every faucet is the end of a river.</h1>
+      <p class="lede">Enter a ZIP code to see which utility fills your glass, where it draws its water,
+        who it buys from, and how far upstream it all begins.</p>
+      <p class="try">Try <a href="?q=70112">New Orleans</a>, <a href="?q=90012">Los Angeles</a>,
+        <a href="?q=79401">Lubbock</a> or <a href="?q=10001">New York</a>.</p>
+      <button id="intro-dismiss" class="link small">Just show me the rivers</button>
+    </section>
+
+    <aside id="panel" class="panel" hidden aria-live="polite"></aside>
+    <div id="legend" class="legend" aria-label="Legend"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

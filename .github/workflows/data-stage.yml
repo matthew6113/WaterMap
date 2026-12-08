@@ -67,7 +67,7 @@ jobs:
           MSG: ${{ github.event.head_commit.message }}
         run: |
           have=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | index("nhd_flowlines.parquet") != null')
-          if [ "$have" = "true" ] && [[ "$MSG" != *"[nhd]"* ]]; then echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+          if { [ "$have" = "true" ] || [[ "$MSG" == *"[no-nhd]"* ]]; } && [[ "$MSG" != *"[nhd]"* ]]; then echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
       - name: Free disk
         if: steps.need.outputs.run == 'true'
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /

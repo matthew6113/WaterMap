@@ -37,7 +37,6 @@ AQUIFERS_URL = (
 ZCTA_GAZ_URL = "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_zcta_national.zip"
 PLACE_GAZ_URL = "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_place_national.zip"
 STATES_URL = "https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_20m.zip"
-PLACE_POP_URL = "https://api.census.gov/data/2020/dec/pl"
 
 SOURCE_FACILITY_TYPES = ("CC", "IN", "RS", "SP", "WL", "IG", "NP")
 
@@ -59,10 +58,10 @@ def stage_sdwa() -> None:
     def csv(name: str) -> str:
         return f"read_csv('{xdir / name}', all_varchar=true, header=true, quote='\"', escape='\"', strict_mode=false)"
 
-    quarter = con.execute(f"select max(SUBMISSIONYEARQUARTER) from {csv('SDWA_PUB_WATER_SYSTEMS.csv')}").fetchone()[0]
+    quarter = con.execute(f"select max(SUBMISSIONYEARQUARTER) from {csv('SDWA_PUB_WATER_SYSTEMS.csv')}").fetchall()[0][0]
     log.info("SDWA latest quarter %s", quarter)
 
-    con.sql(f"""
+    con.execute(f"""
         create table fac as
         select PWSID, FACILITY_ID, FACILITY_NAME, FACILITY_TYPE_CODE, WATER_TYPE_CODE, AVAILABILITY_CODE,
                IS_SOURCE_IND, SELLER_PWSID, SELLER_PWS_NAME, SELLER_TREATMENT_CODE, FILTRATION_STATUS_CODE
@@ -71,7 +70,7 @@ def stage_sdwa() -> None:
           and (IS_SOURCE_IND = 'Y' or FACILITY_TYPE_CODE in {SOURCE_FACILITY_TYPES})
     """)
     # Systems: active community systems, active wholesalers, and anyone who sells to them.
-    con.sql(f"""
+    con.execute(f"""
         create table sys as
         select PWSID, PWS_NAME, STATE_CODE, PRIMACY_AGENCY_CODE, PWS_TYPE_CODE, PWS_ACTIVITY_CODE, OWNER_TYPE_CODE,
                try_cast(POPULATION_SERVED_COUNT as bigint) as POPULATION_SERVED_COUNT,
@@ -84,24 +83,24 @@ def stage_sdwa() -> None:
             or PWSID in (select distinct SELLER_PWSID from fac where SELLER_PWSID is not null and SELLER_PWSID <> '')
           )
     """)
-    con.sql("create table fac2 as select * from fac where PWSID in (select PWSID from sys)")
-    con.sql(f"copy sys to '{staged('sdwa_systems.parquet')}' (format parquet)")
-    con.sql(f"copy fac2 to '{staged('sdwa_facilities.parquet')}' (format parquet)")
-    con.sql(f"copy (select * from {csv('SDWA_REF_CODE_VALUES.csv')}) to '{staged('sdwa_ref_codes.parquet')}' (format parquet)")
-    con.sql(f"""
+    con.execute("create table fac2 as select * from fac where PWSID in (select PWSID from sys)")
+    con.execute(f"copy sys to '{staged('sdwa_systems.parquet')}' (format parquet)")
+    con.execute(f"copy fac2 to '{staged('sdwa_facilities.parquet')}' (format parquet)")
+    con.execute(f"copy (select * from {csv('SDWA_REF_CODE_VALUES.csv')}) to '{staged('sdwa_ref_codes.parquet')}' (format parquet)")
+    con.execute(f"""
         copy (
           select PWSID, AREA_TYPE_CODE, STATE_SERVED, ZIP_CODE_SERVED, CITY_SERVED, COUNTY_SERVED
           from {csv('SDWA_GEOGRAPHIC_AREAS.csv')}
           where SUBMISSIONYEARQUARTER = '{quarter}' and PWSID in (select PWSID from sys)
         ) to '{staged('sdwa_geo_areas.parquet')}' (format parquet)
     """)
-    con.sql(f"""
+    con.execute(f"""
         copy (
           select * from {csv('SDWA_LCR_SAMPLES.csv')} where PWSID in (select PWSID from sys)
         ) to '{staged('sdwa_lcr.parquet')}' (format parquet)
     """)
-    n_sys = con.execute("select count(*) from sys").fetchone()[0]
-    n_fac = con.execute("select count(*) from fac2").fetchone()[0]
+    n_sys = con.execute("select count(*) from sys").fetchall()[0][0]
+    n_fac = con.execute("select count(*) from fac2").fetchall()[0][0]
     log.info("staged %d systems, %d source facilities (quarter %s)", n_sys, n_fac, quarter)
     (staged("sdwa_quarter.txt")).write_text(quarter)
 
@@ -314,8 +313,13 @@ def stage_aquifers() -> None:
                 gdf = pyogrio.read_dataframe(cand, layer=lname)
                 log.info("aquifers %s:%s columns %s crs %s n=%d", cand.name, lname, list(gdf.columns), gdf.crs, len(gdf))
                 if gdf.crs is None:
-                    log.warning("no CRS; assuming the USGS Albers equal-area conic used by the national atlas")
-                    gdf = gdf.set_crs("ESRI:102039")
+                    minx, miny, maxx, maxy = gdf.total_bounds
+                    if -180 <= minx and maxx <= 180 and -90 <= miny and maxy <= 90:
+                        log.warning("no CRS; coordinates look geographic, assuming NAD83")
+                        gdf = gdf.set_crs(4269)
+                    else:
+                        log.warning("no CRS; assuming USGS Albers equal-area conic")
+                        gdf = gdf.set_crs("ESRI:102039")
                 gdf = gdf.to_crs(4326)
                 gdf["geometry"] = shapely.simplify(shapely.make_valid(gdf.geometry.values), 0.002,
                                                    preserve_topology=True)
@@ -343,22 +347,7 @@ def stage_census() -> None:
     pl = pd.DataFrame({"geoid": pl["GEOID"], "state": pl["USPS"], "name": pl["NAME"],
                        "lat": pl["INTPTLAT"].astype(float), "lon": pl["INTPTLONG"].str.strip().astype(float),
                        "aland": pl["ALAND"].astype(float)})
-    frames = []
-    with client() as c:
-        for fips in sorted(pl["geoid"].str[:2].unique()):
-            try:
-                r = c.get(PLACE_POP_URL, params={"get": "P1_001N", "for": "place:*", "in": f"state:{fips}"})
-                rows = r.json()
-                frames.append(pd.DataFrame(rows[1:], columns=rows[0]))
-            except Exception as e:  # noqa: BLE001
-                log.warning("place population for state %s unavailable: %r %s", fips, e, r.text[:200])
-    if frames:
-        pop = pd.concat(frames)
-        pop["geoid"] = pop["state"] + pop["place"]
-        pl = pl.merge(pop[["geoid", "P1_001N"]].rename(columns={"P1_001N": "pop"}), on="geoid", how="left")
-        pl["pop"] = pd.to_numeric(pl["pop"], errors="coerce").fillna(0).astype(int)
-    else:
-        pl["pop"] = 0
+    pl["pop"] = 0  # Census API now needs a key; rank by land area instead
     pl.to_parquet(staged("places.parquet"))
     sp = download(STATES_URL)
     st = pyogrio.read_dataframe(f"/vsizip/{sp}")
