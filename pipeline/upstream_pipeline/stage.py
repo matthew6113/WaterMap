@@ -21,7 +21,7 @@ import pyarrow as pa
 import pyogrio
 import shapely
 
-from .common import RAW, client, download, log, staged
+from .common import RAW, download, log, staged
 
 SDWA_URL = "https://echo.epa.gov/files/echodownloads/SDWA_latest_downloads.zip"
 SAB_URL = "https://media.githubusercontent.com/media/USEPA/ORD_SAB_Model/main/Version_History/PWS_Boundaries_Latest.zip"
@@ -114,7 +114,8 @@ def _find_vector(root: Path) -> tuple[Path, str]:
     for c in candidates:
         try:
             layers = pyogrio.list_layers(c)
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
+            log.info("skip %s: %s", c, e)
             continue
         for lname, gtype in layers:
             if gtype and "Polygon" in str(gtype):
@@ -234,7 +235,7 @@ def stage_nhd() -> None:
     geoms: dict[int, bytes] = {}
     wanted_arr = np.fromiter(wanted_ids, dtype="int64")
     # open_arrow can't force 2D; drop Z/M after decoding instead.
-    with pyogrio.open_arrow(gdb, layer=flow_layer, columns=[comid_field], batch_size=200_000) as src:
+    with pyogrio.open_arrow(gdb, layer=flow_layer, columns=[comid_field], batch_size=200_000, use_pyarrow=True) as src:
         meta, reader = src
         geom_col = meta.get("geometry_name") or "wkb_geometry"
         for batch in reader:

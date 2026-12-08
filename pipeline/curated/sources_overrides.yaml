@@ -1,0 +1,146 @@
+# Hand-checked sources for utilities where name matching can't reach the real source:
+# long aqueducts, intakes whose names don't mention the river, well fields far from town.
+#
+# Each entry is keyed by PWSID.
+#   replace_own: true   -> these sources replace the utility's estimated own sources
+#                          (purchased water from EPA's records is kept)
+#   sources[*]:
+#     name, kind (river | reservoir | groundwater | spring | other)
+#     nhd_river / nhd_waterbody: GNIS name to resolve near `near` [lon, lat]
+#     point: [lon, lat] when there's nothing to resolve (well fields, storage lakes)
+#     trace: false to skip the upstream trace
+#     uncertainty_km, aquifer, evidence
+# Coordinates are deliberately approximate: never a facility location.
+
+CA1910067:  # Los Angeles Department of Water and Power
+  replace_own: true
+  citation: LADWP Urban Water Management Plan
+  url: https://www.ladwp.com/
+  as_of: "2024"
+  note: >-
+    Los Angeles gets its water from the Los Angeles Aqueduct (Eastern Sierra snowmelt via the
+    Owens River), local groundwater, and water bought from the Metropolitan Water District
+    (Colorado River and State Water Project). The share from each swings a lot with snowpack.
+  sources:
+    - name: Los Angeles Aqueduct (Owens River)
+      kind: river
+      nhd_river: Owens River
+      near: [-118.22, 36.97]
+      uncertainty_km: 15
+      evidence: The aqueduct diverts the Owens River in the Owens Valley and carries it more than 200 miles south.
+    - name: San Fernando Valley groundwater
+      kind: groundwater
+      point: [-118.38, 34.21]
+      uncertainty_km: 12
+      aquifer: San Fernando groundwater basin
+      evidence: LADWP pumps from well fields in the San Fernando Valley; exact wells aren't public.
+
+CA1910087:  # Metropolitan Water District of Southern California
+  replace_own: true
+  citation: Metropolitan Water District of Southern California
+  url: https://www.mwdh2o.com/
+  as_of: "2024"
+  note: >-
+    Metropolitan imports water from two places: the Colorado River, pumped from Lake Havasu
+    through the Colorado River Aqueduct, and Northern California via the State Water Project.
+    Diamond Valley Lake stores it for dry years.
+  sources:
+    - name: Colorado River (Lake Havasu)
+      kind: reservoir
+      nhd_waterbody: Lake Havasu
+      near: [-114.25, 34.42]
+      uncertainty_km: 10
+      evidence: The Colorado River Aqueduct starts at Lake Havasu on the Arizona border.
+    - name: State Water Project (Lake Oroville)
+      kind: reservoir
+      nhd_waterbody: Lake Oroville
+      near: [-121.43, 39.6]
+      uncertainty_km: 10
+      evidence: State Water Project water is stored in Lake Oroville on the Feather River and moved south through the California Aqueduct.
+    - name: Diamond Valley Lake
+      kind: reservoir
+      nhd_waterbody: Diamond Valley Lake
+      near: [-117.03, 33.68]
+      trace: false
+      uncertainty_km: 4
+      evidence: Off-stream storage near Hemet, filled from both aqueducts.
+
+NY7003493:  # New York City
+  citation: NYC Department of Environmental Protection
+  url: https://www.nyc.gov/site/dep/index.page
+  as_of: "2024"
+  note: >-
+    Most of New York City's water comes from the Catskill and Delaware reservoirs, as far as 125
+    miles north of the city, and flows by gravity through aqueducts. The Croton system in
+    Westchester supplies the rest.
+
+LA1071009:  # Sewerage & Water Board of New Orleans, Carrollton (east bank)
+  replace_own: true
+  citation: Sewerage & Water Board of New Orleans
+  url: https://www.swbno.org/
+  as_of: "2024"
+  note: The Carrollton plant draws from the Mississippi River at the river bend above the French Quarter.
+  sources:
+    - name: Mississippi River
+      kind: river
+      nhd_river: Mississippi River
+      near: [-90.13, 29.94]
+      uncertainty_km: 3
+      evidence: Both of the system's river sources are on the Mississippi.
+
+LA1071001:  # Sewerage & Water Board of New Orleans, Algiers (west bank)
+  replace_own: true
+  citation: Sewerage & Water Board of New Orleans
+  url: https://www.swbno.org/
+  as_of: "2024"
+  note: The Algiers plant on the West Bank also draws from the Mississippi River.
+  sources:
+    - name: Mississippi River
+      kind: river
+      nhd_river: Mississippi River
+      near: [-90.04, 29.94]
+      uncertainty_km: 3
+      evidence: The Algiers plant treats Mississippi River water.
+
+TX1520002:  # Lubbock
+  replace_own: true
+  citation: City of Lubbock Water Utilities
+  as_of: "2024"
+  note: >-
+    Lubbock blends water from Lake Alan Henry, from the Canadian River Municipal Water Authority
+    (Lake Meredith and the Roberts County well field), and from its own Bailey County well field
+    in the Ogallala aquifer.
+  sources:
+    - name: Lake Alan Henry
+      kind: reservoir
+      nhd_waterbody: Lake Alan Henry
+      near: [-101.05, 33.07]
+      uncertainty_km: 5
+      evidence: Lubbock owns Lake Alan Henry, southeast of the city, and pipes its water to town.
+    - name: Bailey County well field
+      kind: groundwater
+      point: [-102.83, 34.07]
+      uncertainty_km: 25
+      aquifer: High Plains aquifer (Ogallala)
+      evidence: The city's wells in Bailey County tap the Ogallala; the marker shows the county, not the wells.
+
+TX1970003:  # Canadian River Municipal Water Authority
+  replace_own: true
+  citation: Canadian River Municipal Water Authority
+  as_of: "2024"
+  note: >-
+    CRMWA supplies 11 Panhandle and South Plains cities from Lake Meredith on the Canadian River
+    and from well fields in Roberts County.
+  sources:
+    - name: Lake Meredith
+      kind: reservoir
+      nhd_waterbody: Lake Meredith
+      near: [-101.6, 35.68]
+      uncertainty_km: 6
+      evidence: Lake Meredith is CRMWA's reservoir on the Canadian River.
+    - name: Roberts County well field
+      kind: groundwater
+      point: [-100.81, 35.84]
+      uncertainty_km: 25
+      aquifer: High Plains aquifer (Ogallala)
+      evidence: CRMWA pumps Ogallala groundwater in Roberts County; the marker shows the county, not the wells.

@@ -1,7 +1,7 @@
 /** Runtime configuration. Data can be moved to object storage by setting VITE_DATA_BASE at build time. */
 export const config = {
   dataBase: (import.meta.env.VITE_DATA_BASE as string | undefined) ?? `${import.meta.env.BASE_URL}data/`,
-  lookupZoom: 8,
+  lookupZoom: 9,
   usBounds: [[-125.5, 24.0], [-66.5, 49.6]] as [[number, number], [number, number]],
   /** Population above which a utility's sources show on the national map. */
   majorPopulation: 10_000,

@@ -148,9 +148,9 @@ def probe_sdwa(client: httpx.Client, rep: Report, cache: Path) -> None:
             for row in reader:
                 if n < 3:
                     sample.append(row)
-                for c in counts:
+                for c, cnt in counts.items():
                     v = row.get(c) or ""
-                    counts[c][v] = counts[c].get(v, 0) + 1
+                    cnt[v] = cnt.get(v, 0) + 1
                 if "PUB_WATER_SYSTEMS" in info.filename.upper():
                     systems_rows.append(
                         {k: row.get(k, "") for k in ("PWSID", "PWS_NAME", "PWS_TYPE_CODE", "PWS_ACTIVITY_CODE",
@@ -244,7 +244,7 @@ def probe_epa_sab(client: httpx.Client, rep: Report) -> None:
     try:
         r = client.get(HEAD_URLS["epa_sab_page"], timeout=60, follow_redirects=True)
         links = sorted(set(re.findall(r'href="([^"]+)"', r.text)))
-        interesting = [l for l in links if re.search(r"(zip|gpkg|gdb|geojson|arcgis|github|download|hub)", l, re.I)]
+        interesting = [l for l in links if re.search(r"(zip|gpkg|gdb|geojson|arcgis|github|download|hub)", l, re.IGNORECASE)]
         rep.code("\n".join(interesting[:80]))
     except Exception as e:  # noqa: BLE001
         rep.line(f"page error {e!r}")
@@ -336,7 +336,7 @@ def probe_tools(rep: Report) -> None:
         if shutil.which(cmd[0]) is None:
             rep.line(f"- {cmd[0]}: not found")
             continue
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        p = subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=60)
         rep.code(f"$ {' '.join(cmd)}\n{(p.stdout or p.stderr)[:800]}")
 
 
