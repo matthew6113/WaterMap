@@ -22,7 +22,7 @@ import shapely.ops
 from .common import log
 from .curated import CuratedEntry
 from .hydro import Hydro, Match
-from .names import ParsedName, parse_facility_name
+from .names import ParsedName, parse_facility_name, similarity
 
 AVAIL = {"P": ("permanent", 1.0), "S": ("seasonal", 0.5), "I": ("other", 0.5), "O": ("other", 0.5)}
 AVAIL_RANK = {"P": 0, "S": 1, "I": 2, "O": 3}
@@ -65,7 +65,11 @@ def title_case(s: str) -> str:
 
 
 def place_key(name: str) -> str:
-    return re.sub(r"[^a-z]", "", LSAD.sub("", name).lower().replace("saint ", "st ").replace("st. ", "st "))
+    # Strip legal suffixes until none is left: "Braintree Town city" -> "Braintree".
+    prev, base = None, name
+    while base != prev:
+        prev, base = base, LSAD.sub("", base)
+    return re.sub(r"[^a-z]", "", base.lower().replace("saint ", "st ").replace("st. ", "st "))
 
 
 def as_int(v) -> int:
@@ -243,6 +247,16 @@ class Estimator:
                 if m is None:
                     log.warning("curated %s: could not resolve %s near %s", pwsid, c.nhd_river or c.nhd_waterbody, c.near)
                     self.stats["curated_unresolved"] += 1
+                    # Lakes built after the NHD was mapped (Lake Alan Henry, Diamond Valley Lake) aren't in it:
+                    # keep the curated location, and trace the biggest river right there if there is one.
+                    river = next((x for x in self.hydro.nearby_water(None, c.near[0], c.near[1], km=2) if x.kind == "river"), None)
+                    if river is not None and river.km <= 6:
+                        pt = c.point or c.near
+                        s = self._source(pwsid, i, kind=c.kind, name=c.name, point=pt, unc=c.uncertainty_km, conf="A",
+                                         method="curated", evidence=c.evidence or f"From {cur.citation}.", facs=[],
+                                         aquifer=c.aquifer)
+                        out.append(self._with_trace(s, river, c.trace))
+                        continue
             pt = (m.lon, m.lat) if m else (c.point or c.near)
             assert pt is not None
             s = self._source(pwsid, i, kind=c.kind, name=c.name, point=pt, unc=c.uncertainty_km, conf="A",
@@ -339,12 +353,13 @@ class Estimator:
                 if near:
                     m = near[0]
                     big = (m.kind == "river" and m.flow_cfs >= 1000) or (m.kind == "reservoir" and m.area_km2 >= 5)
-                    conf = "C" if big else "D"
+                    huge = m.kind == "reservoir" and m.area_km2 >= 1000  # the Great Lakes, Okeechobee, Champlain
+                    conf = "B" if huge else "C" if big else "D"
                     what = "river" if m.kind == "river" else "lake"
                     ev = (f"EPA's records don't name the water body. {m.name} is the "
                           f"{'largest ' + what if len(near) == 1 else 'biggest water'} touching the service area.")
                     s = self._source(pwsid, i, kind=m.kind, name=m.name, point=(m.lon, m.lat),
-                                     unc=8 if conf == "C" else 15, conf=conf, method="nearby-water", evidence=ev, facs=loose)
+                                     unc={"B": 5, "C": 8}.get(conf, 15), conf=conf, method="nearby-water", evidence=ev, facs=loose)
                     out.append(self._with_trace(s, m))
                     i += 1
                     self.stats[f"surface_nearby_{conf}"] += 1
@@ -357,7 +372,20 @@ class Estimator:
                 i += 1
                 self.stats["surface_unknown"] += 1
 
-        for _key, (m, conf, fl) in sorted(matched.items(), key=lambda kv: -len(kv[1][2])):
+        still_missing = []
+        for p, fl in named_miss:
+            same = [k for k, (m, _c, _f) in matched.items() if similarity(p, m.name) >= 70]
+            if same:
+                matched[same[0]][2].extend(fl)
+            else:
+                still_missing.append((p, fl))
+        named_miss = still_missing
+
+        def size(m: Match) -> float:
+            return m.flow_cfs / 300 if m.kind == "river" else m.area_km2
+
+        # Surest first, then the biggest water: that is what the map shows as the main source.
+        for _key, (m, conf, fl) in sorted(matched.items(), key=lambda kv: (kv[1][1], -size(kv[1][0]), -len(kv[1][2]))):
             kind = "river" if m.kind == "river" else "reservoir"
             facname = fl[0].name.strip()
             ev = (f"EPA lists a source named “{facname}”; {m.name} is the "

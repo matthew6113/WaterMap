@@ -44,4 +44,20 @@ def test_ids_and_noise_words_are_ignored():
     p = parse_facility_name("KENSICO RESERVOIR (30573 MG) DEL17")
     assert p.distinctive == frozenset({"KENSICO"})
     assert similarity(parse_facility_name("NEW CROTON RESERVOIR"), "New Croton Reservoir") >= 95
-    assert similarity(parse_facility_name("HILL RESERVOIR (900MG)"), "Hillview Reservoir") == 0
+    hill = parse_facility_name("HILL RESERVOIR (900MG)")
+    assert hill.distinctive == frozenset({"HILL"})
+    assert similarity(hill, "Hill Reservoir") > similarity(hill, "Hillview Reservoir")
+
+
+def test_clipped_words_match_weakly():
+    amer = similarity(parse_facility_name("AMER RIVER LAB TAP"), "American River")
+    assert 82 <= amer < 88  # good enough nearby, not for the long-range search
+    assert similarity(parse_facility_name("LANIER FP INTAKE"), "Lake Sidney Lanier") >= 82
+    assert similarity(parse_facility_name("HANDCOX SWTP / LAKE TRAVIS"), "Lake Travis") >= 95
+
+
+def test_extra_words_in_facility_names_dont_block_a_match():
+    assert similarity(parse_facility_name("LOCH RAVEN (BALTIMORE PIPE)"), "Loch Raven Reservoir") >= 95
+    assert similarity(parse_facility_name("SUSQUEHANNA (BALTIMORE PIPE)"), "Susquehanna River") >= 95
+    assert similarity(parse_facility_name("MISSISSIPPI RIVER"), "Mississippi Lake") < 82
+    assert similarity(parse_facility_name("EL CAPITAN RESERVOIR"), "El Capitan Lake") >= 95

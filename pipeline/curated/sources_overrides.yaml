@@ -144,3 +144,83 @@ TX1970003:  # Canadian River Municipal Water Authority
       uncertainty_km: 25
       aquifer: High Plains aquifer (Ogallala)
       evidence: CRMWA pumps Ogallala groundwater in Roberts County; the marker shows the county, not the wells.
+
+CO0116001:  # Denver Water
+  replace_own: true
+  citation: Denver Water
+  url: https://www.denverwater.org/
+  as_of: "2024"
+  note: >-
+    Denver Water collects snowmelt from two sides of the Continental Divide: the South Platte
+    River basin, and Colorado River headwaters (the Blue, Fraser and Williams Fork rivers) carried
+    east through the Roberts and Moffat tunnels. In a typical year each side supplies about half.
+  sources:
+    - name: South Platte River
+      kind: river
+      nhd_river: South Platte River
+      near: [-105.12, 39.42]
+      uncertainty_km: 8
+      evidence: Denver Water diverts the South Platte where it leaves the mountains southwest of Denver, below Strontia Springs Reservoir.
+    - name: Dillon Reservoir (Blue River)
+      kind: reservoir
+      nhd_waterbody: Dillon Reservoir
+      near: [-106.06, 39.6]
+      uncertainty_km: 6
+      evidence: Dillon Reservoir stores Blue River water, which the Roberts Tunnel carries under the Continental Divide to the South Platte.
+    - name: Gross Reservoir (Moffat system)
+      kind: reservoir
+      nhd_waterbody: Gross Reservoir
+      near: [-105.36, 39.95]
+      uncertainty_km: 4
+      evidence: Fraser and Williams Fork water comes through the Moffat Tunnel into South Boulder Creek and is stored in Gross Reservoir.
+
+TX2270001:  # Austin Water
+  replace_own: true
+  citation: Austin Water
+  url: https://www.austintexas.gov/
+  as_of: "2024"
+  note: >-
+    Austin takes its water from the Colorado River of Texas, at Lake Austin and Lake Travis. LCRA
+    manages the chain of Highland Lakes that stores the river upstream.
+  sources:
+    - name: Lake Travis
+      kind: reservoir
+      nhd_waterbody: Lake Travis
+      near: [-97.95, 30.42]
+      uncertainty_km: 8
+      evidence: The Handcox plant draws from Lake Travis, the main storage reservoir on the Colorado River above Austin.
+    - name: Lake Austin
+      kind: reservoir
+      nhd_waterbody: Lake Austin
+      near: [-97.79, 30.32]
+      uncertainty_km: 4
+      evidence: The Davis and Ullrich plants draw from Lake Austin, the stretch of the Colorado River just below Lake Travis.
+
+TX0150018:  # San Antonio Water System
+  replace_own: true
+  citation: San Antonio Water System
+  url: https://www.saws.org/
+  as_of: "2024"
+  note: >-
+    Most of San Antonio's water comes from the Edwards Aquifer. SAWS has added groundwater piped
+    from Burleson County (Vista Ridge), Carrizo Aquifer water stored and recovered at its H2Oaks
+    Center, and surface water it buys from regional suppliers.
+  sources:
+    - name: Edwards Aquifer
+      kind: groundwater
+      point: [-98.5, 29.5]
+      uncertainty_km: 20
+      aquifer: Edwards Aquifer
+      evidence: SAWS pumps most of its water from the Edwards Aquifer through wells across Bexar County; well locations aren't public.
+    - name: Vista Ridge (Carrizo and Simsboro aquifers)
+      kind: groundwater
+      point: [-96.75, 30.48]
+      uncertainty_km: 20
+      aquifer: Carrizo-Wilcox aquifer
+      evidence: The Vista Ridge pipeline brings groundwater more than 130 miles from well fields in Burleson County.
+    - name: H2Oaks Center (Carrizo Aquifer)
+      kind: groundwater
+      point: [-98.33, 29.2]
+      uncertainty_km: 15
+      aquifer: Carrizo-Wilcox aquifer
+      evidence: SAWS stores treated water underground in the Carrizo Aquifer in southern Bexar County and pumps it back in dry times.

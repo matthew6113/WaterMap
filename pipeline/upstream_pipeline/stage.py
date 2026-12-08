@@ -184,7 +184,7 @@ def stage_buyers_sellers() -> None:
 
 FLOW_FIELDS = ["COMID", "GNIS_NAME", "StreamOrde", "Hydroseq", "UpHydroseq", "DnHydroseq", "LevelPathI",
                "TerminalPa", "TerminalFl", "StartFlag", "LENGTHKM", "TotDASqKM", "QE_MA", "VE_MA", "VPUID",
-               "FTYPE", "WBAREACOMI", "Pathlength", "Divergence"]
+               "FTYPE", "WBAREACOMI", "Pathlength", "Divergence", "MinElevSmo"]
 
 
 def _field_map(path: Path, layer: str, wanted: list[str]) -> dict[str, str]:
@@ -259,7 +259,9 @@ def stage_nhd() -> None:
     ends = [shapely.get_point(shapely.get_geometry(g, -1) if g.geom_type == "MultiLineString" else g, -1) for g in tg]
     term["lon"] = shapely.get_x(ends)
     term["lat"] = shapely.get_y(ends)
-    term[["terminalpa", "vpuid", "lon", "lat", "totdasqkm"]].to_parquet(staged("nhd_terminals.parquet"))
+    # Smoothed elevation (cm) where the network ends: ~0 at the sea, not in a closed basin.
+    tcols = ["terminalpa", "vpuid", "lon", "lat", "totdasqkm"] + (["minelevsmo"] if "minelevsmo" in term else [])
+    term[tcols].to_parquet(staged("nhd_terminals.parquet"))
 
     keep_mask = sel["comid"].isin(attrs.loc[keep, "comid"]).to_numpy()
     flow = gpd.GeoDataFrame(sel[keep_mask].reset_index(drop=True),

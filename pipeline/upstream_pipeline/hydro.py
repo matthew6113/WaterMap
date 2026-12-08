@@ -65,31 +65,122 @@ class Match:
     flow_cfs: float = 0.0
 
 
-def name_from_gnis(wb: gpd.GeoDataFrame, gnis: pd.DataFrame, near_deg: float = 0.01) -> pd.Series:
-    """Fill in blank NHDPlusV2 lake names from GNIS lake and reservoir points inside (or next to) them."""
-    names = wb["gnis_name"].copy()
-    g = gnis[gnis["cls"].isin(["Lake", "Reservoir"])].reset_index(drop=True)
+def name_from_gnis(wb: gpd.GeoDataFrame, gnis: pd.DataFrame, near_deg: float = 0.01,
+                   relabel_km2: tuple[float, float] = (10.0, 1000.0)) -> pd.Series:
+    """Fix NHDPlusV2 lake names with GNIS lake and reservoir points.
+
+    * Blank names: take the GNIS name of a point inside the lake (or, for lakes of 0.5 km² and
+      up, next to it, since reservoir points often sit on the dam).
+    * Wrong names on big lakes: NHDPlusV2 carries a few, e.g. Lake Travis labelled "Lake Marble
+      Falls". When a lake in the ``relabel_km2`` size range holds GNIS points but none of them,
+      and no point at its edge, carries its NHD name, use the GNIS name instead. The Great Lakes
+      are left alone: NHD clips them at the border, so their own GNIS points can fall outside.
+    Where several points qualify, a lake or reservoir name beats a pond's, a reservoir beats a
+    natural lake, then the point deepest inside the outline wins (island ponds sit near a shore).
+    """
+    names = wb["gnis_name"].fillna("").astype(str).str.strip()
+    g = gnis[gnis["cls"].isin(["Lake", "Reservoir"]) & gnis["name"].notna() & gnis["lat"].notna()]
+    g = g[(g["name"].astype(str).str.strip() != "") & ~g["name"].astype(str).str.contains("(historical)", regex=False)]
+    g = g.reset_index(drop=True)
     if g.empty:
         return names
-    blank = np.flatnonzero(names.to_numpy() == "")
     geoms = np.asarray(wb.geometry.values, dtype=object)
     pts = shapely.points(g["lon"].to_numpy(), g["lat"].to_numpy())
-    tree = shapely.STRtree(geoms[blank])
-    pi, wi = tree.query(pts, predicate="within")
-    filled: dict[int, str] = {}
-    for p, w in zip(pi, wi):
-        filled.setdefault(int(blank[w]), str(g.at[int(p), "name"]))
-    # GNIS points for reservoirs often sit on the dam, just outside the outline.
-    rest = np.asarray([b for b in blank if b not in filled and wb.at[b, "areasqkm"] >= 0.5])
-    if len(rest):
-        t2 = shapely.STRtree(geoms[rest])
-        pi, wi = t2.query(pts, predicate="dwithin", distance=near_deg)
+    gname = g["name"].astype(str).to_numpy()
+    gcls = g["cls"].astype(str).to_numpy()
+    gkey = [normalize_feature_name(n) for n in gname]
+    tree = shapely.STRtree(geoms)
+
+    def by_lake(predicate: str, **kw) -> dict[int, list[int]]:
+        pi, wi = tree.query(pts, predicate=predicate, **kw)
+        out: dict[int, list[int]] = {}
         for p, w in zip(pi, wi):
-            filled.setdefault(int(rest[w]), str(g.at[int(p), "name"]))
-    for k, v in filled.items():
-        names.iat[k] = v
-    log.info("hydro: named %d of %d unnamed lakes from GNIS", len(filled), len(blank))
+            out.setdefault(int(w), []).append(int(p))
+        return out
+
+    inside = by_lake("within")
+    near = by_lake("dwithin", distance=near_deg)
+    # A lake keeps its NHD name only if a GNIS point of that name is in it or right at its edge.
+    edge = by_lake("dwithin", distance=0.003)
+
+    def same(a: tuple[str, frozenset[str]], b: tuple[str, frozenset[str]]) -> bool:
+        return a[1] == b[1] if a[1] and b[1] else a[0] == b[0]
+
+    def best(w: int, cand: list[int]) -> str:
+        edge_line = shapely.boundary(geoms[w])
+        depth = shapely.distance(pts[cand], edge_line) * np.asarray([shapely.within(pts[c], geoms[w]) for c in cand])
+        pond = np.asarray(["POND" in gkey[c][0].split() for c in cand])
+        natural = np.asarray([gcls[c] != "Reservoir" for c in cand])  # "Kensico Reservoir" over "Kensico Lake"
+        order = np.lexsort((-depth, natural, pond))
+        return str(gname[cand[int(order[0])]])
+
+    area = wb["areasqkm"].astype(float).fillna(0).to_numpy()
+    cur = names.to_numpy().copy()
+    lo, hi = relabel_km2
+    filled = relabelled = 0
+    for w in range(len(wb)):
+        if cur[w] == "":
+            cand = inside.get(w) or (near.get(w) if area[w] >= 0.5 else None)
+            if cand:
+                names.iat[w] = best(w, cand)
+                filled += 1
+        elif lo <= area[w] < hi and w in inside:
+            key = normalize_feature_name(cur[w])
+            if not any(same(gkey[p], key) for p in edge.get(w, [])):
+                names.iat[w] = best(w, inside[w])
+                relabelled += 1
+                log.info("hydro: relabelled lake %s (%.0f km²) %r -> %r", wb.at[w, "comid"], area[w], cur[w], names.iat[w])
+    log.info("hydro: named %d unnamed lakes and relabelled %d from GNIS", filled, relabelled)
     return names
+
+
+def name_rivers_from_gnis(levelpath: np.ndarray, hydroseq: np.ndarray, names: np.ndarray, flow: np.ndarray,
+                          end_xy: np.ndarray, dn: np.ndarray, gnis: pd.DataFrame, min_cfs: float = 100,
+                          near_deg: float = 0.005) -> np.ndarray:
+    """Name unnamed stretches of big rivers from GNIS stream points.
+
+    NHDPlusV2 leaves some main stems blank where they run through a mapped river area: the
+    American River through Sacramento, for one. A GNIS stream's point marks its mouth, so the
+    nearest stream point to the downstream end of a blank run names that run, up to the first
+    named segment. The river it flows into can't name it (its own mouth is elsewhere).
+    """
+    out = names.copy()
+    g = gnis[(gnis["cls"] == "Stream") & gnis["name"].notna() & gnis["lat"].notna()]
+    g = g[~g["name"].astype(str).str.contains("(historical)", regex=False)].reset_index(drop=True)
+    if g.empty:
+        return out
+    df = pd.DataFrame({"lp": levelpath, "hs": hydroseq, "blank": np.char.str_len(names.astype(str)) == 0, "row": np.arange(len(names))})
+    df = df.sort_values(["lp", "hs"])  # downstream first within each level path
+    df["run"] = (~df["blank"]).groupby(df["lp"]).cumsum()
+    blank = df[df["blank"]]
+    heads = blank.groupby(["lp", "run"], sort=False)["row"].first()
+    heads = heads[flow[heads.to_numpy()] >= min_cfs]
+    if heads.empty:
+        return out
+    pts = shapely.points(g["lon"].to_numpy(), g["lat"].to_numpy())
+    tree = shapely.STRtree(pts)
+    ends = shapely.points(end_xy[heads.to_numpy()])
+    hi, pi = tree.query(ends, predicate="dwithin", distance=near_deg)
+    if len(hi) == 0:
+        return out
+    d = shapely.distance(ends[hi], pts[pi])
+    best: dict[int, tuple[float, int]] = {}
+    head_rows = heads.to_numpy()
+    for h, p, dd in zip(hi, pi, d):
+        down = dn[head_rows[h]]
+        if down >= 0 and names[down] == g.at[int(p), "name"]:
+            continue
+        if h not in best or dd < best[h][0]:
+            best[int(h)] = (float(dd), int(p))
+    keys = list(heads.index)
+    runs = blank.groupby(["lp", "run"], sort=False)["row"].apply(list)
+    named = 0
+    for h, (_dd, p) in best.items():
+        rows = runs[keys[h]]
+        out[rows] = str(g.at[p, "name"])
+        named += len(rows)
+    log.info("hydro: named %d unnamed river segments in %d runs from GNIS stream mouths", named, len(best))
+    return out
 
 
 class Hydro:
@@ -121,11 +212,16 @@ class Hydro:
         self.start_xy = np.column_stack((shapely.get_x(p0), shapely.get_y(p0)))
         self.end_xy = np.column_stack((shapely.get_x(p1), shapely.get_y(p1)))
         log.info("hydro: %d flowlines, %d level paths", self.n, len(self.lp_rows))
+        gnis = pd.read_parquet(staged("gnis_water.parquet")) if staged("gnis_water.parquet").exists() else None
+        self.names = np.asarray([n.strip() for n in self.names], dtype=object)
+        if gnis is not None:
+            self.names = name_rivers_from_gnis(self.levelpath, self.hydroseq, self.names.astype(str), self.flow,
+                                               self.end_xy, self.dn, gnis).astype(object)
 
         wb = gpd.read_parquet(staged("nhd_waterbodies.parquet")).reset_index(drop=True)
         wb["gnis_name"] = wb["gnis_name"].fillna("").astype(str)
-        if staged("gnis_water.parquet").exists():
-            wb["gnis_name"] = name_from_gnis(wb, pd.read_parquet(staged("gnis_water.parquet")))
+        if gnis is not None:
+            wb["gnis_name"] = name_from_gnis(wb, gnis)
         self.wb = wb
         self.wb_geom = np.asarray(wb.geometry.values, dtype=object)
         self.wb_tree = shapely.STRtree(self.wb_geom)
@@ -294,7 +390,15 @@ class Hydro:
             t = self.term.loc[terminalpa]
             vpu = str(t["vpuid"]).upper()
             lon, lat = float(t["lon"]), float(t["lat"])
+            # The state outlines' edge: the coast, plus the Canadian and Mexican borders where rivers
+            # like the Colorado leave the country. Bays and sounds count as land in these outlines,
+            # so a river ending far from that edge may still reach the sea up an estuary...
             inland = shapely.distance(self.coast, shapely.Point(lon, lat)) > 0.15
+            elev = t.get("minelevsmo")
+            if inland and elev is not None and not pd.isna(elev) and float(elev) > -9000:
+                # ...which it does if it ends at sea level (centimetres). Closed basins end high (Great
+                # Salt Lake, ~1,280 m) or below the sea (Salton Sea, Death Valley).
+                inland = not (-1500 <= float(elev) <= 1500)
             if vpu.startswith("04"):
                 cls = "greatlakes"
             elif vpu.startswith("09"):

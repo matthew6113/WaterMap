@@ -86,7 +86,8 @@ def build(*, skip_basins: bool = False, only: list[str] | None = None) -> None:
     if hydro is not None:
         for k, c in enumerate(sorted(est.traces)):
             t = hydro.trace(c, with_basin=not skip_basins)
-            if t and t["miles"] >= 1:
+            # A couple of miles up an unnamed creek says nothing useful (Kensico is fed by aqueducts).
+            if t and t["miles"] >= 1 and (t["river"] != "Unnamed stream" or t["miles"] >= 10):
                 traces[str(c)] = t
             if k and k % 500 == 0:
                 log.info("traced %d of %d", k, len(est.traces))
