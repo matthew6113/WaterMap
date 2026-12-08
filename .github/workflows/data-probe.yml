@@ -1,0 +1,33 @@
+name: data-probe
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["pipeline/upstream_pipeline/probe.py", ".github/workflows/data-probe.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Try installing tippecanoe from apt
+        run: sudo apt-get update -qq && (sudo apt-get install -y -qq tippecanoe gdal-bin p7zip-full || true)
+      - name: Run probe
+        working-directory: pipeline
+        run: |
+          set -o pipefail
+          uv run --with httpx python -m upstream_pipeline.probe --out ../probe-out 2>&1 | tee ../probe-out.log
+      - name: Publish report as a release asset
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p probe-out && cp probe-out.log probe-out/ || true
+          gh release view probe >/dev/null 2>&1 || gh release create probe --prerelease --target "$GITHUB_SHA" --title "Data probe" --notes "Automated data-source probe output."
+          gh release upload probe probe-out/* --clobber

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.cache/
+pipeline/.cache/
+pipeline/.venv/
+pipeline/out/
+__pycache__/
+*.pyc
+.DS_Store
+test-results/
+playwright-report/
+public/data/
