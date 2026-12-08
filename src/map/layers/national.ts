@@ -1,9 +1,12 @@
-import type { Map as MlMap, MapLayerMouseEvent } from 'maplibre-gl';
+import type { ExpressionSpecification, Map as MlMap, MapLayerMouseEvent } from 'maplibre-gl';
 import maplibregl from 'maplibre-gl';
 import { SOURCE_COLORS, SOURCE_LABELS, config } from '../../config';
 import { dataUrl, getJson } from '../../lookup/dataClient';
 import type { Manifest } from '../../types/data';
 import { escapeHtml, formatPeople, titleCase } from '../../util/format';
+
+// Quieter at national zoom so the rivers lead; full strength once you zoom in.
+const DOT_OPACITY: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 3, 0.5, 6, 0.8];
 
 /** [lon, lat, kind, population, pwsid, utility name] */
 type SourceRow = [number, number, string, number, string, string];
@@ -72,7 +75,7 @@ async function addSourcePoints(map: MlMap, onPick: (pwsid: string) => void): Pro
         'purchased', SOURCE_COLORS.purchased,
         SOURCE_COLORS.other,
       ],
-      'circle-opacity': 0.75,
+      'circle-opacity': DOT_OPACITY,
       'circle-stroke-color': '#0a1420',
       'circle-stroke-width': 0.6,
     },
@@ -106,7 +109,7 @@ async function addSourcePoints(map: MlMap, onPick: (pwsid: string) => void): Pro
 
 export function setNationalEmphasis(map: MlMap, focused: boolean): void {
   if (map.getLayer('national-sources')) {
-    map.setPaintProperty('national-sources', 'circle-opacity', focused ? 0.12 : 0.75);
+    map.setPaintProperty('national-sources', 'circle-opacity', focused ? 0.12 : DOT_OPACITY);
     map.setPaintProperty('national-sources', 'circle-stroke-opacity', focused ? 0.2 : 1);
   }
 }

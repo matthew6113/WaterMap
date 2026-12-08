@@ -70,7 +70,7 @@ class App {
     this.rivers = new FlowPulseLayer({
       id: 'rivers-flow',
       colors: OUTLET_CLASSES.map((c) => hexToRgb(c.color)),
-      maxzoom: 11,
+      maxzoom: 8, // simplified for the national view; drifts off the real channel at city zoom
     });
     map.addLayer(this.rivers, 'label-water-line');
     getBinary('rivers.bin')

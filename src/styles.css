@@ -70,7 +70,7 @@ a:hover { text-decoration-color: currentColor; }
 
 /* ---------- intro ---------- */
 .intro {
-  position: fixed; left: 28px; bottom: 120px; z-index: 3; width: min(430px, calc(100% - 56px));
+  position: fixed; left: 28px; bottom: 200px; z-index: 3; width: min(430px, calc(100% - 56px));
   padding: 24px 26px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 18px;
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--shadow);
   transition: opacity 0.4s, transform 0.4s;
@@ -99,8 +99,12 @@ button.link:hover { text-decoration: underline; text-underline-offset: 2px; }
 .swatch.line.solid { background: #e6eef7; box-shadow: none; }
 .swatch.line.dashed { background: repeating-linear-gradient(90deg, #e6eef7 0 4px, transparent 4px 7px); box-shadow: none; }
 .swatch.ring { background: transparent; border: 1.5px solid #e6eef7; box-shadow: none; }
-.intro:not(.x) ~ .legend { }
-body:not(.intro-dismissed) .legend { opacity: 0.9; }
+@media (max-height: 760px) and (min-width: 721px) {
+  /* Not enough room to stack the intro above the legend: the legend waits until it's dismissed. */
+  body:not(.intro-dismissed) .legend { opacity: 0; pointer-events: none; }
+  .intro { bottom: 28px; }
+}
+.legend { transition: opacity 0.4s; }
 
 /* ---------- panel ---------- */
 .panel {

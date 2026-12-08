@@ -239,6 +239,16 @@ class Hydro:
         shapely.prepare(self.coast)
 
         self.term = pd.read_parquet(staged("nhd_terminals.parquet")).drop_duplicates("terminalpa").set_index("terminalpa")
+        # Named lakes and reservoirs from the gazetteer, for names the NHD outlines don't carry
+        # (Muscoot Reservoir is drawn as part of New Croton; newer lakes aren't drawn at all).
+        if gnis is not None:
+            gl = gnis[gnis["cls"].isin(["Lake", "Reservoir"]) & gnis["name"].notna() & gnis["lat"].notna()]
+            gl = gl[~gl["name"].astype(str).str.contains("(historical)", regex=False)].reset_index(drop=True)
+        else:
+            gl = pd.DataFrame({"name": [], "lon": [], "lat": []})
+        self.gaz_names = gl["name"].astype(str).to_numpy()
+        self.gaz_xy = gl[["lon", "lat"]].to_numpy(dtype=float)
+        self.gaz_tree = shapely.STRtree(shapely.points(self.gaz_xy)) if len(gl) else None
         self._outlet_cache: dict[int, str] = {}
         self._up_states: list[int] | None = None
         self._children: list[list[int]] | None = None
@@ -351,6 +361,23 @@ class Hydro:
             return m.flow_cfs / 300 if m.kind == "river" else m.area_km2
         out.sort(key=lambda m: -weight(m))
         return out
+
+    def gazetteer_lake(self, parsed: ParsedName, lon: float, lat: float, radius_km: float) -> tuple[str, float, float, float] | None:
+        """(name, lon, lat, km) of the nearest GNIS lake or reservoir point whose name agrees."""
+        if self.gaz_tree is None or not parsed.useful:
+            return None
+        idx = self.gaz_tree.query(km_box(lon, lat, radius_km))
+        best: tuple[float, int] | None = None
+        for i in idx:
+            if self._sim(parsed, self.gaz_names[i]) < 92:
+                continue
+            km = float(approx_km([shapely.Point(self.gaz_xy[i])], lon, lat)[0])
+            if km <= radius_km and (best is None or km < best[0]):
+                best = (km, int(i))
+        if best is None:
+            return None
+        i = best[1]
+        return str(self.gaz_names[i]), float(self.gaz_xy[i, 0]), float(self.gaz_xy[i, 1]), best[0]
 
     def find_named(self, name: str, lon: float, lat: float, kind: str, radius_km: float = 120) -> Match | None:
         """Resolve a curated "nhd_river"/"nhd_waterbody" name near a point."""

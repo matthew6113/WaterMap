@@ -122,6 +122,11 @@ export class FlowPulseLayer implements CustomLayerInterface {
     this.vertexCount = segs * 6;
   }
 
+  private maxEquation(gl: WebGLRenderingContext | WebGL2RenderingContext): number | undefined {
+    if (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext) return gl.MAX;
+    return gl.getExtension('EXT_blend_minmax')?.MAX_EXT;
+  }
+
   render(gl: WebGLRenderingContext | WebGL2RenderingContext, options: CustomRenderMethodInput): void {
     if (this.pending) {
       this.upload(this.pending);
@@ -149,7 +154,12 @@ export class FlowPulseLayer implements CustomLayerInterface {
     const width = (this.opts.width ?? 1.1) * Math.pow(2, (zoom - 4) * 0.33) * dpr;
 
     gl.useProgram(this.program);
-    gl.uniformMatrix4fv(this.uniforms.u_matrix, false, new Float32Array(options.modelViewProjectionMatrix as ArrayLike<number>));
+    // MapLibre 5 hands custom layers a matrix in world pixels (512 · 2^zoom per world); the
+    // buffer holds Mercator 0..1, so scale x and y by the world size first.
+    const world = 512 * Math.pow(2, zoom);
+    const m = new Float32Array(options.modelViewProjectionMatrix as ArrayLike<number>);
+    for (let i = 0; i < 8; i++) m[i] *= world;
+    gl.uniformMatrix4fv(this.uniforms.u_matrix, false, m);
     gl.uniform2f(this.uniforms.u_viewport, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.uniform1f(this.uniforms.u_width, Math.min(Math.max(width, 0.6 * dpr), 6 * dpr));
     gl.uniform1f(this.uniforms.u_time, pulseTime);
@@ -176,8 +186,12 @@ export class FlowPulseLayer implements CustomLayerInterface {
       gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, offset * 4);
     }
     gl.enable(gl.BLEND);
+    // Max blending: segment ends overlap at every vertex, and adding them would bead the line.
+    const max = this.maxEquation(gl);
+    if (max !== undefined) gl.blendEquation(max);
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.drawArrays(gl.TRIANGLES, 0, this.vertexCount);
+    if (max !== undefined) gl.blendEquation(gl.FUNC_ADD);
     for (const [name] of layout) {
       const loc = this.attribs[name];
       if (loc >= 0) gl.disableVertexAttribArray(loc);

@@ -17,7 +17,7 @@ export interface Source {
   point: LngLat;
   uncertaintyKm: number;
   confidence: Confidence;
-  method: 'curated' | 'name-match' | 'nearby-water' | 'service-area' | 'seller' | 'fallback';
+  method: 'curated' | 'name-match' | 'gazetteer' | 'nearby-water' | 'service-area' | 'seller' | 'fallback';
   /** One-sentence explanation of why we think this. */
   evidence: string;
   facilityCount: number;

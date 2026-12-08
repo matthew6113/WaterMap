@@ -59,7 +59,7 @@ export class SelectionLayers {
     map.addLayer({
       id: 'sel-trace-glow', type: 'line', source: 'sel-trace',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': SOURCE_COLORS.river, 'line-width': 7, 'line-blur': 6, 'line-opacity': 0.35 },
+      paint: { 'line-color': SOURCE_COLORS.river, 'line-width': 6, 'line-blur': 5, 'line-opacity': 0.22 },
     });
     map.addLayer({
       id: 'sel-trace-line', type: 'line', source: 'sel-trace',
@@ -67,7 +67,7 @@ export class SelectionLayers {
       paint: { 'line-color': SOURCE_COLORS.river, 'line-width': 1.6, 'line-opacity': 0.9 },
     });
     this.traceFlow = new FlowPulseLayer({
-      id: 'sel-trace-flow', colors: [hexToRgb('#bff4ff')], width: 2.2, density: 0.35, period: 2.2,
+      id: 'sel-trace-flow', colors: [hexToRgb('#8fe9f8')], width: 1.2, density: 0.35, period: 2.2,
     });
     map.addLayer(this.traceFlow);
     map.addLayer({

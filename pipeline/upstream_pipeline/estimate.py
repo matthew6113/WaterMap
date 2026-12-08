@@ -21,7 +21,7 @@ import shapely.ops
 
 from .common import log
 from .curated import CuratedEntry
-from .hydro import Hydro, Match
+from .hydro import MI_PER_KM, Hydro, Match
 from .names import ParsedName, parse_facility_name, similarity
 
 AVAIL = {"P": ("permanent", 1.0), "S": ("seasonal", 0.5), "I": ("other", 0.5), "O": ("other", 0.5)}
@@ -390,7 +390,7 @@ class Estimator:
             facname = fl[0].name.strip()
             ev = (f"EPA lists a source named “{facname}”; {m.name} is the "
                   f"{'closest' if conf == 'B' else 'likeliest'} {'river' if kind == 'river' else 'lake or reservoir'} "
-                  f"with that name ({m.km:.0f} km from the service area).")
+                  f"with that name ({m.km * MI_PER_KM:.0f} mi from the service area).")
             unc = 3.0 if conf == "B" else 8.0
             if kind == "reservoir":
                 unc = min(15.0, max(unc, math.sqrt(max(m.area_km2, 0.1)) / 2))
@@ -402,6 +402,18 @@ class Estimator:
 
         for p, fl in named_miss:
             kind = "reservoir" if p.hint == "lake" else "river"
+            gaz = self.hydro.gazetteer_lake(p, hub[0], hub[1], 200) if self.hydro is not None and kind == "reservoir" else None
+            if gaz is not None:
+                gname, glon, glat, gkm = gaz
+                s = self._source(pwsid, i, kind=kind, name=gname, point=(glon, glat), unc=4.0, conf="C",
+                                 method="gazetteer",
+                                 evidence=f"EPA lists a source named “{fl[0].name.strip()}”; {gname} is the nearest "
+                                 f"lake or reservoir with that name in the USGS place-name gazetteer "
+                                 f"({gkm * MI_PER_KM:.0f} mi from the service area).", facs=fl)
+                out.append(s)
+                i += 1
+                self.stats["surface_gazetteer"] += 1
+                continue
             s = self._source(pwsid, i, kind=kind, name=title_case(p.text), point=hub, unc=min(30.0, max(8.0, r * 2)),
                              conf="D", method="fallback",
                              evidence=f"EPA lists a source named “{fl[0].name.strip()}”, but we couldn't find that "

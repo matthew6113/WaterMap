@@ -28,7 +28,8 @@ export function createMap(container: HTMLElement): maplibregl.Map {
     new maplibregl.AttributionControl({
       compact: true,
       customAttribution:
-        '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> · Water data: US EPA, USGS',
+        // The basemap's TileJSON adds the OpenFreeMap / OpenMapTiles / OpenStreetMap credit itself.
+        'Water data: US EPA, USGS',
     }),
     'bottom-right',
   );
