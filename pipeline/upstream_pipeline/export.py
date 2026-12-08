@@ -113,10 +113,15 @@ PRIMARY_KINDS = {
 
 def main_source(rec: dict) -> dict | None:
     """The utility's own source that best matches EPA's primary-source code."""
+    own = [s for s in rec["sources"] if s["relation"] == "own"]
+    # Hand-checked sources are listed main source first (SAWS: the Edwards Aquifer, though EPA
+    # codes it as mostly bought surface water).
+    curated = [s for s in own if s["confidence"] == "A"]
+    if curated:
+        return curated[0]
     primary = rec.get("primarySource", "")
     if primary.endswith("P"):
         return None  # mostly bought water
-    own = [s for s in rec["sources"] if s["relation"] == "own"]
     if not own:
         return None
     preferred = PRIMARY_KINDS.get(primary, ())

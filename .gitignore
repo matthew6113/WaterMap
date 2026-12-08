@@ -10,3 +10,4 @@ __pycache__/
 test-results/
 playwright-report/
 public/data/
+shots/

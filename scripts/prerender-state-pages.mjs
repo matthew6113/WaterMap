@@ -43,7 +43,9 @@ function mixBar(byKind, total) {
   const keys = Object.keys(KIND).filter((k) => (byKind[k] ?? 0) > 0);
   if (!total || !keys.length) return '';
   const segs = keys.map((k) => `<span style="flex:${byKind[k]};background:${KIND[k][1]}"></span>`).join('');
+  // A sliver under half a percent would read "0%" in the legend; the bar still shows it.
   const legend = keys
+    .filter((k) => (100 * byKind[k]) / total >= 0.5)
     .map((k) => `<li><i style="background:${KIND[k][1]}"></i>${KIND[k][0]} <b>${Math.round((100 * byKind[k]) / total)}%</b></li>`)
     .join('');
   return `<div class="mix"><div class="mixbar">${segs}</div><ul class="mixlegend">${legend}</ul>
