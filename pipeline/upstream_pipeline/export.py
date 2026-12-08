@@ -56,13 +56,26 @@ def geojson(g: shapely.Geometry, grid: float = 1e-5) -> dict | None:
     return shapely.geometry.mapping(g)
 
 
+def drop_slivers(g: shapely.Geometry, min_area: float = 2e-6) -> shapely.Geometry:
+    """Remove polygon parts and holes smaller than about 2 hectares (parcel-edge noise)."""
+    parts = []
+    for p in shapely.get_parts(g):
+        if p.geom_type != "Polygon" or p.area < min_area:
+            continue
+        holes = [r for r in p.interiors if shapely.Polygon(r).area >= min_area]
+        parts.append(shapely.Polygon(p.exterior, holes))
+    if not parts:
+        return g
+    return parts[0] if len(parts) == 1 else shapely.MultiPolygon(parts)
+
+
 def write_lookup(areas: gpd.GeoDataFrame, records: dict[str, dict], out: Path) -> dict:
     shards: dict[tuple[int, int], list[dict]] = defaultdict(list)
     for pwsid, geom in zip(areas["PWSID"], areas.geometry.values):
         rec = records.get(pwsid)
         if rec is None or geom is None or geom.is_empty:
             continue
-        g = shapely.simplify(geom, 0.0002, preserve_topology=True)
+        g = shapely.make_valid(shapely.simplify(drop_slivers(geom), 0.0003, preserve_topology=True))
         xs, ys = tile_range(g.bounds, LOOKUP_Z)
         base = {
             "p": pwsid,
@@ -91,12 +104,25 @@ def write_lookup(areas: gpd.GeoDataFrame, records: dict[str, dict], out: Path) -
     return {"shards": len(shards), "bytes": size, "biggestShardBytes": biggest}
 
 
+PRIMARY_KINDS = {
+    "SW": ("river", "reservoir", "other"),
+    "GW": ("groundwater", "spring"),
+    "GU": ("groundwater", "spring", "river", "reservoir"),
+}
+
+
 def main_source(rec: dict) -> dict | None:
+    """The utility's own source that best matches EPA's primary-source code."""
+    primary = rec.get("primarySource", "")
+    if primary.endswith("P"):
+        return None  # mostly bought water
     own = [s for s in rec["sources"] if s["relation"] == "own"]
+    if not own:
+        return None
+    preferred = PRIMARY_KINDS.get(primary, ())
     rank = {"A": 0, "B": 1, "C": 2, "D": 3}
-    if own:
-        return min(own, key=lambda s: (s["availability"] != "permanent", rank[s["confidence"]], -s["facilityCount"]))
-    return None
+    return min(own, key=lambda s: (s["kind"] not in preferred, s["availability"] != "permanent",
+                                   rank[s["confidence"]], -s["facilityCount"]))
 
 
 def write_points(records: dict[str, dict], out: Path, min_pop: int = 1000) -> int:
@@ -108,7 +134,7 @@ def write_points(records: dict[str, dict], out: Path, min_pop: int = 1000) -> in
         s = main_source(rec)
         if s is not None:
             rows.append([s["point"][0], s["point"][1], s["kind"], pop, rec["pwsid"], rec["name"]])
-        elif rec.get("hub") and rec["sources"]:
+        elif rec.get("hub") and any(x["relation"] == "purchased" for x in rec["sources"]):
             rows.append([round(rec["hub"][0], 2), round(rec["hub"][1], 2), "purchased", pop, rec["pwsid"], rec["name"]])
     rows.sort(key=lambda r: -r[3])
     write_json(out / "sources_points.json", rows)

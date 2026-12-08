@@ -18,6 +18,8 @@ export function formatNumber(n: number): string {
 
 /** "LOS ANGELES-CITY, DEPT. OF WATER & POWER" -> "Los Angeles-City, Dept. of Water & Power" */
 export function titleCase(s: string): string {
+  // Names from the pipeline are already cased; only fix ALL-CAPS text.
+  if (s !== s.toUpperCase()) return s;
   const small = new Set(['of', 'and', 'the', 'at', 'in', 'on', 'for', 'to', 'by', 'de', 'la']);
   const keepUpper = /^(?:[A-Z]{2}|[A-Z]?\d+[A-Z]*|II|III|IV|USA|US|MUD|WSC|PUD|PSD|WCID|SUD|CDP|LLC|INC|MWD|CRMWA|NYC|DWP|USAF|USN|ISD)$/;
   return s

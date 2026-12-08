@@ -35,6 +35,20 @@ class App {
   private selection?: SelectionLayers;
   private current?: Selection;
   private seq = 0;
+  private riverLines = 0;
+
+  /** Read-only summary of what's on screen, for end-to-end tests. */
+  snapshot() {
+    const c = this.current;
+    const drawn = c ? drawnSources(c.system) : [];
+    return {
+      pwsid: c?.system.pwsid,
+      solid: drawn.filter((d) => !d.dashed).length,
+      dashed: drawn.filter((d) => d.dashed).length,
+      traces: c ? [...c.traces.values()].map((t) => ({ id: t.id, river: t.river, miles: t.miles, headwater: t.headwater })) : [],
+      riverLines: this.riverLines,
+    };
+  }
 
   constructor() {
     this.map = createMap(document.getElementById('map')!);
@@ -60,7 +74,11 @@ class App {
     });
     map.addLayer(this.rivers, 'label-water-line');
     getBinary('rivers.bin')
-      .then((buf) => this.rivers!.setData(parseRivers(buf)))
+      .then((buf) => {
+        const lines = parseRivers(buf);
+        this.riverLines = lines.starts.length - 1;
+        this.rivers!.setData(lines);
+      })
       .catch((e) => console.warn('rivers unavailable', e));
     await addNationalLayers(map, (pwsid) => void this.selectSystem(pwsid)).catch((e) => console.warn(e));
     this.selection = new SelectionLayers(map, 'label-water-line');

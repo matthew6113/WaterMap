@@ -106,6 +106,7 @@ async function addSourcePoints(map: MlMap, onPick: (pwsid: string) => void): Pro
 
 export function setNationalEmphasis(map: MlMap, focused: boolean): void {
   if (map.getLayer('national-sources')) {
-    map.setPaintProperty('national-sources', 'circle-opacity', focused ? 0.25 : 0.75);
+    map.setPaintProperty('national-sources', 'circle-opacity', focused ? 0.12 : 0.75);
+    map.setPaintProperty('national-sources', 'circle-stroke-opacity', focused ? 0.2 : 1);
   }
 }

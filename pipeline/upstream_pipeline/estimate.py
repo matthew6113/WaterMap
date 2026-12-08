@@ -132,7 +132,8 @@ class Estimator:
 
         # Cities served.
         ga = geo_areas[geo_areas["CITY_SERVED"].notna()]
-        self.cities = {p: sorted({title_case(c) for c in g["CITY_SERVED"]})[:8] for p, g in ga.groupby("PWSID")}
+        self.cities = {p: sorted({title_case(re.sub(r"\s*\(.*?\)\s*", " ", c).strip()) for c in g["CITY_SERVED"]})[:8]
+                       for p, g in ga.groupby("PWSID")}
 
         # Wholesale edges from facility records, plus EPA ORD's buyer/seller table as a fallback.
         self.bs: dict[str, list[str]] = defaultdict(list)
@@ -166,10 +167,19 @@ class Estimator:
         a = self.area_km2.get(pwsid)
         return math.sqrt(a / math.pi) if a else 5.0
 
-    def aquifer_at(self, lon: float, lat: float) -> str | None:
-        idx = self.aq_tree.query(shapely.Point(lon, lat), predicate="within")
-        names = [self.aq_name[i] for i in idx if self.aq_name[i] and "other rocks" not in self.aq_name[i].lower()]
-        return names[0] if names else None
+    def aquifer_at(self, lon: float, lat: float, search_deg: float = 0.3) -> str | None:
+        """The USGS principal aquifer under a point, else the nearest one within about 30 km."""
+        pt = shapely.Point(lon, lat)
+        idx = self.aq_tree.query(pt.buffer(search_deg))
+        best, best_d = None, float("inf")
+        for i in idx:
+            nm = self.aq_name[i]
+            if not nm or "other rocks" in nm.lower():
+                continue
+            d = shapely.distance(self.aq_geom[i], pt)
+            if d < best_d:
+                best, best_d = nm, d
+        return best
 
     def name_of(self, pwsid: str) -> str:
         if pwsid in self.sys.index:
@@ -260,7 +270,7 @@ class Estimator:
             unc = min(30.0, max(3.0, self.radius_km(pwsid)))
             name = aq or "Local groundwater"
             ev = (f"EPA lists {len(wells)} active well{'s' if len(wells) != 1 else ''}. Well locations aren't public, so the "
-                  "marker shows the service area" + (f"; {aq} is the USGS principal aquifer beneath it." if aq else "."))
+                  "marker shows the service area" + (f"; {aq} is the nearest USGS principal aquifer." if aq else "."))
             out.append(self._source(pwsid, i, kind="groundwater", name=name, point=hub, unc=unc, conf="C",
                                     method="service-area", evidence=ev, facs=wells, aquifer=aq))
             i += 1

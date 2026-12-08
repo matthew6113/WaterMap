@@ -35,7 +35,7 @@ NOISE = {
     "INTERCONNECT", "INTERCONNECTION", "METER", "PURCHASED", "PURCH", "TREATED", "UNTREATED", "SURFACE",
     "INACTIVE", "ACTIVE", "DESTROYED", "ABANDONED", "PLUGGED", "SEASONAL", "AUX", "AUXILIARY", "SYSTEM",
     "CITY", "TOWN", "VILLAGE", "COUNTY", "CO", "MUNICIPAL", "MUD", "WSC", "SUD", "PUD", "DISTRICT", "DIST",
-    "AUTHORITY", "AUTH", "UTILITY", "UTILITIES", "DEPT", "DEPARTMENT",
+    "AUTHORITY", "AUTH", "UTILITY", "UTILITIES", "DEPT", "DEPARTMENT", "MG", "MGD", "GPM", "CFS",
 }
 
 # Words that say what kind of water body it is but don't identify it.
@@ -66,8 +66,8 @@ def tokenize(name: str) -> list[str]:
     s = re.sub(r"[#.,;:()/\\\-_'\"*]+", " ", s)
     toks = []
     for t in s.split():
-        if re.fullmatch(r"[A-Z]?\d+[A-Z]?|[IVX]+|\d+(ST|ND|RD|TH)", t):
-            continue  # numbers like 1, 2A, #3, II
+        if re.search(r"\d", t) or re.fullmatch(r"[IVX]+", t):
+            continue  # IDs and numbers like 1, 2A, DEL18, 900MG, II
         toks.append(ABBREVIATIONS.get(t, t))
     return toks
 
@@ -90,7 +90,7 @@ def parse_facility_name(name: str, aliases: dict[str, str] | None = None) -> Par
 
 def normalize_feature_name(name: str) -> tuple[str, frozenset[str]]:
     toks = tokenize(name or "")
-    return " ".join(toks), frozenset(t for t in toks if t not in GENERIC and len(t) > 1)
+    return " ".join(toks), frozenset(t for t in toks if t not in GENERIC and t not in NOISE and len(t) > 1)
 
 
 def similarity(parsed: ParsedName, feature_name: str) -> float:

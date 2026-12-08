@@ -38,3 +38,10 @@ def test_partial_feature_names_score_lower():
     full = similarity(p, "North Fork Cache la Poudre River")
     partial = similarity(p, "Cache Creek")
     assert full > partial
+
+
+def test_ids_and_noise_words_are_ignored():
+    p = parse_facility_name("KENSICO RESERVOIR (30573 MG) DEL17")
+    assert p.distinctive == frozenset({"KENSICO"})
+    assert similarity(parse_facility_name("NEW CROTON RESERVOIR"), "New Croton Reservoir") >= 95
+    assert similarity(parse_facility_name("HILL RESERVOIR (900MG)"), "Hillview Reservoir") == 0

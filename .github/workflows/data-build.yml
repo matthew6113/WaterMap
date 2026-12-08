@@ -61,7 +61,14 @@ jobs:
           set -o pipefail
           uv run python -m upstream_pipeline build 2>&1 | tee ../build.log
 
+      - name: Golden checks
+        working-directory: pipeline
+        run: |
+          set -o pipefail
+          uv run pytest -q tests/test_golden.py 2>&1 | tee ../golden.log
+
       - name: Package
+        if: always()
         run: |
           tar -C pipeline/out -czf data.tar.gz data
           ls -la data.tar.gz
@@ -78,6 +85,7 @@ jobs:
             gh release create "$DATA_TAG" --prerelease --target "$GITHUB_SHA" \
               --title "Site data (latest build)" --notes "Built by data-build.yml from staged-v1."
           files=(build.log)
+          [ -f golden.log ] && files+=(golden.log)
           [ -f data.tar.gz ] && files+=(data.tar.gz)
           [ -f pipeline/out/report.md ] && files+=(pipeline/out/report.md)
           [ -f pipeline/out/stats.json ] && files+=(pipeline/out/stats.json)
