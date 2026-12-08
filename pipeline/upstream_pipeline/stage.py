@@ -232,19 +232,22 @@ def stage_nhd() -> None:
     # Stream geometry in batches; keep only selected COMIDs.
     comid_field = fmap["COMID"]
     geoms: dict[int, bytes] = {}
-    with pyogrio.open_arrow(gdb, layer=flow_layer, columns=[comid_field], force_2d=True, batch_size=200_000) as src:
+    wanted_arr = np.fromiter(wanted_ids, dtype="int64")
+    # open_arrow can't force 2D; drop Z/M after decoding instead.
+    with pyogrio.open_arrow(gdb, layer=flow_layer, columns=[comid_field], batch_size=200_000) as src:
         meta, reader = src
         geom_col = meta.get("geometry_name") or "wkb_geometry"
         for batch in reader:
             ids = batch.column(comid_field).to_numpy(zero_copy_only=False).astype("int64")
             wkb = batch.column(geom_col)
-            mask = np.fromiter((i in wanted_ids for i in ids), dtype=bool, count=len(ids))
+            mask = np.isin(ids, wanted_arr)
             for i, g in zip(ids[mask], np.asarray(wkb.to_pylist(), dtype=object)[mask]):
                 geoms[int(i)] = g
     log.info("collected %d geometries", len(geoms))
 
     sel = attrs[attrs["comid"].isin(geoms.keys())].copy()
-    sel_geom = shapely.from_wkb([geoms[c] for c in sel["comid"]])
+    sel_geom = shapely.force_2d(shapely.from_wkb([geoms[c] for c in sel["comid"]]))
+    geoms.clear()
     sel_geom = shapely.line_merge(sel_geom)  # MultiLineString parts -> LineString where possible
 
     # Terminals: last vertex of each terminal flowline.
