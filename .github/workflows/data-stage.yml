@@ -1,0 +1,78 @@
+name: data-stage
+
+# Downloads public sources and publishes compact staged parquet files as assets
+# of the `staged-v1` release, used by the build step and by local development.
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["pipeline/upstream_pipeline/stage.py", "pipeline/upstream_pipeline/common.py", ".github/workflows/data-stage.yml"]
+  workflow_dispatch:
+    inputs:
+      stages:
+        description: "Space-separated stages (blank = all)"
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  RELEASE_TAG: staged-v1
+
+jobs:
+  init:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Ensure release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
+            gh release create "$RELEASE_TAG" --prerelease --target "$GITHUB_SHA" \
+              --title "Staged source data (v1)" --notes "Compact parquet extracts of public sources. Built by data-stage.yml."
+
+  small:
+    needs: init
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Stage
+        working-directory: pipeline
+        run: |
+          set -o pipefail
+          uv run python -m upstream_pipeline stage sdwa service_areas buyers_sellers aquifers census 2>&1 | tee ../stage-small.log
+      - name: Publish
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp stage-small.log pipeline/.cache/staged/ 2>/dev/null || true
+          cp pipeline/.cache/provenance.json pipeline/.cache/staged/provenance-small.json 2>/dev/null || true
+          gh release upload "$RELEASE_TAG" pipeline/.cache/staged/* --clobber
+
+  nhd:
+    needs: init
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Free disk
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - name: Stage NHDPlusV2
+        working-directory: pipeline
+        run: |
+          set -o pipefail
+          uv run python -m upstream_pipeline stage nhd 2>&1 | tee ../stage-nhd.log
+      - name: Publish
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p pipeline/.cache/staged
+          cp stage-nhd.log pipeline/.cache/staged/ 2>/dev/null || true
+          cp pipeline/.cache/provenance.json pipeline/.cache/staged/provenance-nhd.json 2>/dev/null || true
+          gh release upload "$RELEASE_TAG" pipeline/.cache/staged/* --clobber
