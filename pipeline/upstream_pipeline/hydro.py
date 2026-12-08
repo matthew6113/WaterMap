@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 import shapely
 import shapely.geometry
+import shapely.ops
 
 from .common import log, staged
 from .names import ParsedName, normalize_feature_name, similarity
@@ -64,6 +65,33 @@ class Match:
     flow_cfs: float = 0.0
 
 
+def name_from_gnis(wb: gpd.GeoDataFrame, gnis: pd.DataFrame, near_deg: float = 0.01) -> pd.Series:
+    """Fill in blank NHDPlusV2 lake names from GNIS lake and reservoir points inside (or next to) them."""
+    names = wb["gnis_name"].copy()
+    g = gnis[gnis["cls"].isin(["Lake", "Reservoir"])].reset_index(drop=True)
+    if g.empty:
+        return names
+    blank = np.flatnonzero(names.to_numpy() == "")
+    geoms = np.asarray(wb.geometry.values, dtype=object)
+    pts = shapely.points(g["lon"].to_numpy(), g["lat"].to_numpy())
+    tree = shapely.STRtree(geoms[blank])
+    pi, wi = tree.query(pts, predicate="within")
+    filled: dict[int, str] = {}
+    for p, w in zip(pi, wi):
+        filled.setdefault(int(blank[w]), str(g.at[int(p), "name"]))
+    # GNIS points for reservoirs often sit on the dam, just outside the outline.
+    rest = np.asarray([b for b in blank if b not in filled and wb.at[b, "areasqkm"] >= 0.5])
+    if len(rest):
+        t2 = shapely.STRtree(geoms[rest])
+        pi, wi = t2.query(pts, predicate="dwithin", distance=near_deg)
+        for p, w in zip(pi, wi):
+            filled.setdefault(int(rest[w]), str(g.at[int(p), "name"]))
+    for k, v in filled.items():
+        names.iat[k] = v
+    log.info("hydro: named %d of %d unnamed lakes from GNIS", len(filled), len(blank))
+    return names
+
+
 class Hydro:
     def __init__(self) -> None:
         fl = gpd.read_parquet(staged("nhd_flowlines.parquet"))
@@ -95,6 +123,9 @@ class Hydro:
         log.info("hydro: %d flowlines, %d level paths", self.n, len(self.lp_rows))
 
         wb = gpd.read_parquet(staged("nhd_waterbodies.parquet")).reset_index(drop=True)
+        wb["gnis_name"] = wb["gnis_name"].fillna("").astype(str)
+        if staged("gnis_water.parquet").exists():
+            wb["gnis_name"] = name_from_gnis(wb, pd.read_parquet(staged("gnis_water.parquet")))
         self.wb = wb
         self.wb_geom = np.asarray(wb.geometry.values, dtype=object)
         self.wb_tree = shapely.STRtree(self.wb_geom)
@@ -117,6 +148,14 @@ class Hydro:
         self._children: list[list[int]] | None = None
 
     # ------------------------------------------------------------------ matching
+
+    def lake_point(self, j: int, lon: float, lat: float) -> tuple[float, float]:
+        """Inside a small lake; on the near shore of a big one (Lake Michigan's middle is no source)."""
+        if self.wb_area[j] < 50:
+            return float(self.wb.at[j, "lon"]), float(self.wb.at[j, "lat"])
+        g = self.wb_geom[j]
+        p = shapely.ops.nearest_points(g.boundary, shapely.Point(lon, lat))[0]
+        return float(p.x), float(p.y)
 
     @lru_cache(maxsize=200_000)  # noqa: B019 - one Hydro per build
     def _sim(self, parsed: ParsedName, name: str) -> float:
@@ -173,8 +212,9 @@ class Hydro:
                     continue
                 oc = self.wb_outlet[j]
                 comid = int(oc) if oc is not None and not pd.isna(oc) else None
-                out.append(Match("reservoir", nm, 0.0, s, km, float(self.wb.at[j, "lon"]), float(self.wb.at[j, "lat"]),
-                                 comid, f"wb:{int(self.wb.at[j, 'comid'])}", area_km2=float(self.wb_area[j])))
+                lx, ly = self.lake_point(j, lon, lat)
+                out.append(Match("reservoir", nm, 0.0, s, km, lx, ly, comid, f"wb:{int(self.wb.at[j, 'comid'])}",
+                                 area_km2=float(self.wb_area[j])))
 
         for m in out:
             size = math.log10(1 + (m.area_km2 if m.kind == "reservoir" else m.flow_cfs / 50))
@@ -205,8 +245,9 @@ class Hydro:
         if len(widx):
             j = int(widx[int(np.argmax(self.wb_area[widx]))])
             oc = self.wb_outlet[j]
-            out.append(Match("reservoir", self.wb_names[j], 0, 0, float(approx_km([self.wb_geom[j]], lon, lat)[0]),
-                             float(self.wb.at[j, "lon"]), float(self.wb.at[j, "lat"]),
+            lx, ly = self.lake_point(j, lon, lat)
+            out.append(Match("reservoir", self.wb_names[j] or "Unnamed lake", 0, 0,
+                             float(approx_km([self.wb_geom[j]], lon, lat)[0]), lx, ly,
                              int(oc) if oc is not None and not pd.isna(oc) else None,
                              f"wb:{int(self.wb.at[j, 'comid'])}", area_km2=float(self.wb_area[j])))
         # A big river usually beats a small lake; a big lake beats a creek.
@@ -238,8 +279,9 @@ class Hydro:
         d = approx_km(self.wb_geom[rows_a], lon, lat)
         j = int(rows_a[int(np.argmin(d))])
         oc = self.wb_outlet[j]
-        return Match("reservoir", self.wb_names[j], 1, 100, float(d.min()), float(self.wb.at[j, "lon"]),
-                     float(self.wb.at[j, "lat"]), int(oc) if oc is not None and not pd.isna(oc) else None,
+        lx, ly = self.lake_point(j, lon, lat)
+        return Match("reservoir", self.wb_names[j], 1, 100, float(d.min()), lx, ly,
+                     int(oc) if oc is not None and not pd.isna(oc) else None,
                      f"wb:{int(self.wb.at[j, 'comid'])}", area_km2=float(self.wb_area[j]))
 
     # ------------------------------------------------------------------ outlets and states

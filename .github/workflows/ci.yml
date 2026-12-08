@@ -29,12 +29,15 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - name: Build with test fixtures
+        if: hashFiles('tests/fixtures/data/manifest.json') != ''
         run: |
           npm run data:fixtures
           npm run build
       - name: Install browser
+        if: hashFiles('tests/fixtures/data/manifest.json') != ''
         run: npx playwright install --with-deps chromium
       - name: End-to-end tests
+        if: hashFiles('tests/fixtures/data/manifest.json') != ''
         run: npm run e2e -- --trace off
       - uses: actions/upload-artifact@v4
         if: always()

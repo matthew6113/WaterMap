@@ -35,7 +35,6 @@ PRIMARY_LABELS = {
     "GUP": "Purchased groundwater under the influence of surface water",
 }
 OWNER = {"F": "Federal", "L": "Local government", "M": "Public/private", "N": "Native American", "P": "Private", "S": "State"}
-GREAT_LAKES = ["SUPERIOR", "MICHIGAN", "HURON", "ERIE", "ONTARIO"]
 SURFACE_TYPES = {"IN", "RS"}
 PURCHASE_TYPES = {"CC", "NP"}
 LSAD = re.compile(
@@ -300,13 +299,6 @@ class Estimator:
         r = self.radius_km(pwsid)
         for fl in groups.values():
             p = fl[0].parsed
-            gl = next((g for g in GREAT_LAKES if g in p.distinctive), None)
-            if gl and self.hydro is not None:
-                shore = shapely.ops.nearest_points(self.hydro.coast, shapely.Point(*hub))[0]
-                m = Match("reservoir", f"Lake {gl.title()}", 1, 100, 0, shore.x, shore.y, None, f"gl:{gl}", area_km2=5e4)
-                key = m.feature
-                matched.setdefault(key, (m, "B", []))[2].extend(fl)
-                continue
             if self.hydro is None or not p.useful:
                 loose.extend(fl)
                 continue
@@ -321,7 +313,10 @@ class Estimator:
                 ms = self.hydro.match(p, hub[0], hub[1], 200, min_sim=88)
                 if ms:
                     best = ms[0]
-                    conf = "C"
+                    second = next((m for m in ms[1:] if m.name != best.name), None)
+                    # A far-off reservoir with an exact, unambiguous name (NYC's Catskill reservoirs) is still a match.
+                    unique = second is None or second.score < 0.3 * best.score
+                    conf = "B" if best.sim >= 95 and best.kind == "reservoir" and p.hint == "lake" and unique else "C"
             if conf:
                 prev = matched.get(best.feature)
                 if prev is None or (prev[1] > conf):
@@ -338,6 +333,7 @@ class Estimator:
                 # Unnamed intakes usually draw from the water the utility's named intakes use.
                 key = max(matched, key=lambda k: len(matched[k][2]))
                 matched[key][2].extend(loose)
+                loose = []
             elif self.hydro is not None:
                 near = self.hydro.nearby_water(self.area_geom.get(pwsid), hub[0], hub[1])
                 if near:
@@ -364,16 +360,12 @@ class Estimator:
         for _key, (m, conf, fl) in sorted(matched.items(), key=lambda kv: -len(kv[1][2])):
             kind = "river" if m.kind == "river" else "reservoir"
             facname = fl[0].name.strip()
-            if m.feature.startswith("gl:"):
-                ev = f"EPA lists a source named “{facname}”. The marker is on the nearest {m.name} shoreline."
-                unc = 5.0
-            else:
-                ev = (f"EPA lists a source named “{facname}”; {m.name} is the "
-                      f"{'closest' if conf == 'B' else 'likeliest'} {'river' if kind == 'river' else 'lake or reservoir'} "
-                      f"with that name ({m.km:.0f} km from the service area).")
-                unc = 3.0 if conf == "B" else 8.0
-                if kind == "reservoir":
-                    unc = max(unc, math.sqrt(max(m.area_km2, 0.1)) / 2)
+            ev = (f"EPA lists a source named “{facname}”; {m.name} is the "
+                  f"{'closest' if conf == 'B' else 'likeliest'} {'river' if kind == 'river' else 'lake or reservoir'} "
+                  f"with that name ({m.km:.0f} km from the service area).")
+            unc = 3.0 if conf == "B" else 8.0
+            if kind == "reservoir":
+                unc = min(15.0, max(unc, math.sqrt(max(m.area_km2, 0.1)) / 2))
             s = self._source(pwsid, i, kind=kind, name=m.name, point=(m.lon, m.lat), unc=unc, conf=conf,
                              method="name-match", evidence=ev, facs=fl)
             out.append(self._with_trace(s, m))

@@ -12,13 +12,16 @@ on:
       - "!pipeline/upstream_pipeline/probe.py"
       - "pipeline/curated/**"
       - ".github/workflows/data-build.yml"
+  workflow_run:
+    workflows: ["data-stage"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: data-build-${{ github.ref }}
+  group: data-build
   cancel-in-progress: true
 
 env:
@@ -27,6 +30,7 @@ env:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:

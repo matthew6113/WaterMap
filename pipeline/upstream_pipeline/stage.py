@@ -37,6 +37,8 @@ AQUIFERS_URL = (
 ZCTA_GAZ_URL = "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_zcta_national.zip"
 PLACE_GAZ_URL = "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_place_national.zip"
 STATES_URL = "https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_20m.zip"
+GNIS_URL = "https://prd-tnm.s3.amazonaws.com/StagedProducts/GeographicNames/DomesticNames/DomesticNames_National_Text.zip"
+GNIS_CLASSES = {"Lake", "Reservoir", "Spring", "Stream", "Canal", "Bay", "Swamp"}
 
 SOURCE_FACILITY_TYPES = ("CC", "IN", "RS", "SP", "WL", "IG", "NP")
 
@@ -360,12 +362,43 @@ def stage_census() -> None:
     log.info("staged %d ZCTAs, %d places, %d states", len(z), len(pl), len(st))
 
 
+def stage_gnis() -> None:
+    """Names and points of lakes, reservoirs and springs: NHDPlusV2 leaves many big reservoirs unnamed."""
+    p = download(GNIS_URL, "DomesticNames_National_Text.zip")
+    with zipfile.ZipFile(p) as z:
+        members = [n for n in z.namelist() if n.lower().endswith(".txt")]
+        log.info("GNIS zip members: %s", members[:10])
+        name = next((n for n in members if "national" in n.lower()), members[0])
+        with z.open(name) as f:
+            df = pd.read_csv(f, sep="|", dtype=str, encoding="utf-8-sig", on_bad_lines="skip", low_memory=False)
+    log.info("GNIS columns: %s (%d rows)", list(df.columns), len(df))
+    cols = {c.lower(): c for c in df.columns}
+
+    def col(*names: str) -> str:
+        for n in names:
+            if n in cols:
+                return cols[n]
+        raise KeyError(f"none of {names} in {list(df.columns)}")
+
+    out = pd.DataFrame({
+        "name": df[col("feature_name")],
+        "cls": df[col("feature_class")],
+        "state": df[col("state_name", "state_alpha")],
+        "lat": pd.to_numeric(df[col("prim_lat_dec", "prim_lat_dec_deg")], errors="coerce"),
+        "lon": pd.to_numeric(df[col("prim_long_dec", "prim_lon_dec", "prim_long_dec_deg")], errors="coerce"),
+    })
+    out = out[out["cls"].isin(GNIS_CLASSES) & out["lat"].notna() & out["lon"].notna() & (out["lat"] != 0)]
+    out.to_parquet(staged("gnis_water.parquet"))
+    log.info("staged %d GNIS water names: %s", len(out), out["cls"].value_counts().to_dict())
+
+
 STAGES = {
     "sdwa": stage_sdwa,
     "service_areas": stage_service_areas,
     "buyers_sellers": stage_buyers_sellers,
     "aquifers": stage_aquifers,
     "census": stage_census,
+    "gnis": stage_gnis,
     "nhd": stage_nhd,
 }
 

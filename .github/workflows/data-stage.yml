@@ -43,7 +43,7 @@ jobs:
         working-directory: pipeline
         run: |
           set -o pipefail
-          uv run python -m upstream_pipeline stage sdwa service_areas buyers_sellers aquifers census 2>&1 | tee ../stage-small.log
+          uv run python -m upstream_pipeline stage sdwa service_areas buyers_sellers aquifers census gnis 2>&1 | tee ../stage-small.log
       - name: Publish
         if: always()
         env:
