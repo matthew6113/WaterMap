@@ -60,15 +60,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      - name: Decide whether NHDPlusV2 needs staging
+        id: need
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          have=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | index("nhd_flowlines.parquet") != null')
+          if [ "$have" = "true" ] && [[ "$MSG" != *"[nhd]"* ]]; then echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
       - name: Free disk
+        if: steps.need.outputs.run == 'true'
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
       - name: Stage NHDPlusV2
+        if: steps.need.outputs.run == 'true'
         working-directory: pipeline
         run: |
           set -o pipefail
           uv run python -m upstream_pipeline stage nhd 2>&1 | tee ../stage-nhd.log
       - name: Publish
-        if: always()
+        if: always() && steps.need.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

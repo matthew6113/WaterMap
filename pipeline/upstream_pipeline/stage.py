@@ -37,7 +37,7 @@ AQUIFERS_URL = (
 ZCTA_GAZ_URL = "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_zcta_national.zip"
 PLACE_GAZ_URL = "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_place_national.zip"
 STATES_URL = "https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_20m.zip"
-PLACE_POP_URL = "https://api.census.gov/data/2020/dec/pl?get=P1_001N&for=place:*&in=state:*"
+PLACE_POP_URL = "https://api.census.gov/data/2020/dec/pl"
 
 SOURCE_FACILITY_TYPES = ("CC", "IN", "RS", "SP", "WL", "IG", "NP")
 
@@ -59,7 +59,7 @@ def stage_sdwa() -> None:
     def csv(name: str) -> str:
         return f"read_csv('{xdir / name}', all_varchar=true, header=true, quote='\"', escape='\"', strict_mode=false)"
 
-    quarter = con.sql(f"select max(SUBMISSIONYEARQUARTER) from {csv('SDWA_PUB_WATER_SYSTEMS.csv')}").fetchone()[0]
+    quarter = con.execute(f"select max(SUBMISSIONYEARQUARTER) from {csv('SDWA_PUB_WATER_SYSTEMS.csv')}").fetchone()[0]
     log.info("SDWA latest quarter %s", quarter)
 
     con.sql(f"""
@@ -100,8 +100,8 @@ def stage_sdwa() -> None:
           select * from {csv('SDWA_LCR_SAMPLES.csv')} where PWSID in (select PWSID from sys)
         ) to '{staged('sdwa_lcr.parquet')}' (format parquet)
     """)
-    n_sys = con.sql("select count(*) from sys").fetchone()[0]
-    n_fac = con.sql("select count(*) from fac2").fetchone()[0]
+    n_sys = con.execute("select count(*) from sys").fetchone()[0]
+    n_fac = con.execute("select count(*) from fac2").fetchone()[0]
     log.info("staged %d systems, %d source facilities (quarter %s)", n_sys, n_fac, quarter)
     (staged("sdwa_quarter.txt")).write_text(quarter)
 
@@ -121,6 +121,8 @@ def _find_vector(root: Path) -> tuple[Path, str]:
             if gtype and "Polygon" in str(gtype):
                 n = pyogrio.read_info(c, layer=lname)["features"]
                 log.info("service-area candidate %s:%s %s features=%d", c.name, lname, gtype, n)
+                if lname.upper() == "CWS":
+                    n += 10**9  # always prefer the community water system layer
                 if best is None or n > best[0]:
                     best = (n, c, lname)
     if best is None:
@@ -152,10 +154,8 @@ def stage_service_areas() -> None:
     before = len(gdf)
     gdf = gdf[gdf["PWSID"].isin(set(systems["PWSID"]))].copy()
     log.info("kept %d of %d boundaries that match staged systems", len(gdf), before)
-    keep = [c for c in gdf.columns if c.lower() in {
-        "pwsid", "pws_name", "service_area_type", "model_method", "method_details", "data_provider_type",
-        "population_served_count", "area_sqkm", "symbology_field", "verification_status", "confirmed",
-        "original_data_provider", "data_source", "geometry"}]
+    drop = {"parcelnumb", "detailed_facility_report"}
+    keep = [c for c in gdf.columns if c.lower() not in drop]
     gdf = gdf[keep]
     gdf["geometry"] = shapely.make_valid(gdf.geometry.values)
     gdf["geometry"] = shapely.simplify(gdf.geometry.values, 0.0001, preserve_topology=True)
@@ -282,19 +282,46 @@ def stage_nhd() -> None:
 
 # --------------------------------------------------------------------------- aquifers, census
 
+AQUIFER_FILES = {
+    "usaq.tar.gz": AQUIFERS_URL,
+    "aquifrp025.tar.gz": (
+        "https://www.sciencebase.gov/catalog/file/get/63140610d34e36012efa385d?f=__disk__d2%2F00%2F47%2F"
+        "d2004727e873c49f4f2164608091fa009d4122d8"
+    ),
+}
+
+
 def stage_aquifers() -> None:
-    p = download(AQUIFERS_URL, "usaq.tar.gz")
-    xdir = RAW / "aquifers"
-    if not xdir.exists():
-        with tarfile.open(p) as tf:
-            tf.extractall(xdir, filter="data")
-    shp = next(xdir.rglob("*.shp"))
-    gdf = pyogrio.read_dataframe(shp)
-    log.info("aquifers %s columns %s crs %s", shp.name, list(gdf.columns), gdf.crs)
-    if gdf.crs is not None and gdf.crs.to_epsg() != 4326:
-        gdf = gdf.to_crs(4326)
-    gdf["geometry"] = shapely.simplify(shapely.make_valid(gdf.geometry.values), 0.002, preserve_topology=True)
-    gdf.to_parquet(staged("aquifers.parquet"), compression="zstd")
+    for fname, url in AQUIFER_FILES.items():
+        p = download(url, fname)
+        xdir = RAW / "aquifers" / fname.split(".")[0]
+        if not xdir.exists():
+            with tarfile.open(p) as tf:
+                log.info("%s members: %s", fname, [m.name for m in tf.getmembers()][:60])
+                tf.extractall(xdir, filter="data")
+        candidates = [*xdir.rglob("*.shp"), *xdir.rglob("*.e00"), *xdir.rglob("*.gpkg")]
+        candidates += [d.parent for d in xdir.rglob("pal.adf")]  # ArcInfo coverages
+        for cand in candidates:
+            try:
+                layers = pyogrio.list_layers(cand)
+            except Exception as e:  # noqa: BLE001
+                log.info("cannot open %s: %r", cand, e)
+                continue
+            log.info("aquifer candidate %s layers %s", cand, layers.tolist())
+            for lname, gtype in layers:
+                if not gtype or "Polygon" not in str(gtype):
+                    continue
+                gdf = pyogrio.read_dataframe(cand, layer=lname)
+                log.info("aquifers %s:%s columns %s crs %s n=%d", cand.name, lname, list(gdf.columns), gdf.crs, len(gdf))
+                if gdf.crs is None:
+                    log.warning("no CRS; assuming the USGS Albers equal-area conic used by the national atlas")
+                    gdf = gdf.set_crs("ESRI:102039")
+                gdf = gdf.to_crs(4326)
+                gdf["geometry"] = shapely.simplify(shapely.make_valid(gdf.geometry.values), 0.002,
+                                                   preserve_topology=True)
+                gdf.to_parquet(staged("aquifers.parquet"), compression="zstd")
+                return
+    raise RuntimeError("no aquifer polygons found")
 
 
 def _read_gaz(url: str) -> pd.DataFrame:
@@ -316,15 +343,21 @@ def stage_census() -> None:
     pl = pd.DataFrame({"geoid": pl["GEOID"], "state": pl["USPS"], "name": pl["NAME"],
                        "lat": pl["INTPTLAT"].astype(float), "lon": pl["INTPTLONG"].str.strip().astype(float),
                        "aland": pl["ALAND"].astype(float)})
-    try:
-        with client() as c:
-            rows = c.get(PLACE_POP_URL).json()
-        pop = pd.DataFrame(rows[1:], columns=rows[0])
+    frames = []
+    with client() as c:
+        for fips in sorted(pl["geoid"].str[:2].unique()):
+            try:
+                r = c.get(PLACE_POP_URL, params={"get": "P1_001N", "for": "place:*", "in": f"state:{fips}"})
+                rows = r.json()
+                frames.append(pd.DataFrame(rows[1:], columns=rows[0]))
+            except Exception as e:  # noqa: BLE001
+                log.warning("place population for state %s unavailable: %r %s", fips, e, r.text[:200])
+    if frames:
+        pop = pd.concat(frames)
         pop["geoid"] = pop["state"] + pop["place"]
         pl = pl.merge(pop[["geoid", "P1_001N"]].rename(columns={"P1_001N": "pop"}), on="geoid", how="left")
         pl["pop"] = pd.to_numeric(pl["pop"], errors="coerce").fillna(0).astype(int)
-    except Exception as e:  # noqa: BLE001
-        log.warning("place population unavailable: %r", e)
+    else:
         pl["pop"] = 0
     pl.to_parquet(staged("places.parquet"))
     sp = download(STATES_URL)

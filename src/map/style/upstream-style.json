@@ -1,0 +1,150 @@
+{
+  "version": 8,
+  "name": "Upstream Night",
+  "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  "sources": {
+    "openmaptiles": { "type": "vector", "url": "https://tiles.openfreemap.org/planet" }
+  },
+  "layers": [
+    { "id": "background", "type": "background", "paint": { "background-color": "#111c28" } },
+    {
+      "id": "landcover-ice", "type": "fill", "source": "openmaptiles", "source-layer": "landcover",
+      "filter": ["==", ["get", "class"], "ice"],
+      "paint": { "fill-color": "#1a2735", "fill-opacity": 0.6 }
+    },
+    {
+      "id": "landuse-urban", "type": "fill", "source": "openmaptiles", "source-layer": "landuse",
+      "filter": ["match", ["get", "class"], ["residential", "suburb", "neighbourhood"], true, false],
+      "minzoom": 8,
+      "paint": { "fill-color": "#162433", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 11, 0.7] }
+    },
+    {
+      "id": "water", "type": "fill", "source": "openmaptiles", "source-layer": "water",
+      "filter": ["!=", ["get", "brunnel"], "tunnel"],
+      "paint": {
+        "fill-color": ["match", ["get", "class"], ["ocean", "sea"], "#060e17", "#0b2133"],
+        "fill-outline-color": ["match", ["get", "class"], ["ocean", "sea"], "#0f2233", "#1b4560"]
+      }
+    },
+    {
+      "id": "waterway", "type": "line", "source": "openmaptiles", "source-layer": "waterway",
+      "minzoom": 7,
+      "filter": ["match", ["get", "class"], ["river", "canal"], true, false],
+      "paint": {
+        "line-color": "#1d4862",
+        "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 7, 0.5, 14, 3],
+        "line-opacity": ["interpolate", ["linear"], ["zoom"], 7, 0.4, 10, 0.9]
+      }
+    },
+    {
+      "id": "waterway-stream", "type": "line", "source": "openmaptiles", "source-layer": "waterway",
+      "minzoom": 11,
+      "filter": ["match", ["get", "class"], ["stream"], true, false],
+      "paint": { "line-color": "#173a50", "line-width": 0.8 }
+    },
+    {
+      "id": "road-minor", "type": "line", "source": "openmaptiles", "source-layer": "transportation",
+      "minzoom": 12,
+      "filter": ["match", ["get", "class"], ["minor", "service", "tertiary"], true, false],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": { "line-color": "#1b2836", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.5, 16, 3] }
+    },
+    {
+      "id": "road-major", "type": "line", "source": "openmaptiles", "source-layer": "transportation",
+      "minzoom": 8,
+      "filter": ["match", ["get", "class"], ["primary", "secondary", "trunk"], true, false],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": {
+        "line-color": "#1e2c3b",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.4, 16, 4]
+      }
+    },
+    {
+      "id": "road-motorway", "type": "line", "source": "openmaptiles", "source-layer": "transportation",
+      "minzoom": 5,
+      "filter": ["==", ["get", "class"], "motorway"],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": {
+        "line-color": "#223244",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.3, 16, 5],
+        "line-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0.5, 9, 1]
+      }
+    },
+    {
+      "id": "boundary-state", "type": "line", "source": "openmaptiles", "source-layer": "boundary",
+      "filter": ["all", ["==", ["get", "admin_level"], 4], ["!=", ["get", "maritime"], 1]],
+      "paint": {
+        "line-color": "#2a3a4c",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.5, 10, 1.4],
+        "line-dasharray": [3, 2]
+      }
+    },
+    {
+      "id": "boundary-country", "type": "line", "source": "openmaptiles", "source-layer": "boundary",
+      "filter": ["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]],
+      "paint": { "line-color": "#3a4b5e", "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.8, 10, 2] }
+    },
+    {
+      "id": "label-water-line", "type": "symbol", "source": "openmaptiles", "source-layer": "waterway",
+      "minzoom": 9,
+      "filter": ["match", ["get", "class"], ["river", "canal"], true, false],
+      "layout": {
+        "symbol-placement": "line", "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+        "text-font": ["Noto Sans Italic"], "text-size": 11, "text-letter-spacing": 0.08
+      },
+      "paint": { "text-color": "#5f93b3", "text-halo-color": "#0a1420", "text-halo-width": 1.2 }
+    },
+    {
+      "id": "label-water-point", "type": "symbol", "source": "openmaptiles", "source-layer": "water_name",
+      "filter": ["match", ["geometry-type"], ["Point", "MultiPoint"], true, false],
+      "layout": {
+        "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+        "text-font": ["Noto Sans Italic"], "text-size": ["interpolate", ["linear"], ["zoom"], 3, 10, 10, 13],
+        "text-letter-spacing": 0.12, "text-max-width": 8
+      },
+      "paint": { "text-color": "#4d7d9b", "text-halo-color": "#060e17", "text-halo-width": 1 }
+    },
+    {
+      "id": "label-state", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
+      "minzoom": 3.5, "maxzoom": 8,
+      "filter": ["==", ["get", "class"], "state"],
+      "layout": {
+        "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+        "text-font": ["Noto Sans Regular"], "text-size": 10, "text-transform": "uppercase",
+        "text-letter-spacing": 0.25
+      },
+      "paint": { "text-color": "#4b5d70", "text-halo-color": "#111c28", "text-halo-width": 1 }
+    },
+    {
+      "id": "label-town", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
+      "minzoom": 8,
+      "filter": ["match", ["get", "class"], ["town", "village"], true, false],
+      "layout": {
+        "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+        "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 8, 10, 14, 13]
+      },
+      "paint": { "text-color": "#8494a6", "text-halo-color": "#111c28", "text-halo-width": 1.2 }
+    },
+    {
+      "id": "label-city", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
+      "minzoom": 4,
+      "filter": ["==", ["get", "class"], "city"],
+      "layout": {
+        "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 4, 10, 10, 15]
+      },
+      "paint": { "text-color": "#a8b6c5", "text-halo-color": "#111c28", "text-halo-width": 1.4 }
+    },
+    {
+      "id": "label-country", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
+      "maxzoom": 6,
+      "filter": ["==", ["get", "class"], "country"],
+      "layout": {
+        "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+        "text-font": ["Noto Sans Bold"], "text-size": 11, "text-transform": "uppercase", "text-letter-spacing": 0.3
+      },
+      "paint": { "text-color": "#56687c", "text-halo-color": "#111c28", "text-halo-width": 1 }
+    }
+  ]
+}
