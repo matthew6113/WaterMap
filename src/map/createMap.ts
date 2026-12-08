@@ -2,6 +2,7 @@ import maplibregl, { type StyleSpecification } from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
 import { config } from '../config';
 import style from './style/upstream-style.json';
+import { overviewPadding } from '../util/layout';
 
 let protocolAdded = false;
 
@@ -14,7 +15,7 @@ export function createMap(container: HTMLElement): maplibregl.Map {
     container,
     style: style as StyleSpecification,
     bounds: config.usBounds,
-    fitBoundsOptions: { padding: { top: 90, bottom: 40, left: 20, right: 20 } },
+    fitBoundsOptions: { padding: overviewPadding() },
     minZoom: 2,
     maxZoom: 15,
     attributionControl: false,
@@ -34,5 +35,9 @@ export function createMap(container: HTMLElement): maplibregl.Map {
     'bottom-right',
   );
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+  // On phones the credits start folded behind their (i) button instead of covering the map.
+  map.once('load', () => {
+    if (window.innerWidth <= 760) document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+  });
   return map;
 }

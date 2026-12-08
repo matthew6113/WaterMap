@@ -171,8 +171,9 @@ button.link:hover { text-decoration: underline; text-underline-offset: 2px; }
 .maplibregl-ctrl-group { background: var(--card) !important; border: 1px solid var(--line); box-shadow: none !important; }
 .maplibregl-ctrl-group button { filter: invert(0.85); }
 .maplibregl-ctrl-group button + button { border-top-color: rgba(0,0,0,0.25) !important; }
-.maplibregl-ctrl-attrib { background: rgba(10, 20, 32, 0.7) !important; color: var(--text-3); }
-.maplibregl-ctrl-attrib a { color: var(--text-2); }
+.maplibregl-ctrl.maplibregl-ctrl-attrib,
+.maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact { background: rgba(10, 20, 32, 0.78) !important; color: var(--text-3); font-size: 11px; }
+.maplibregl-ctrl.maplibregl-ctrl-attrib a { color: var(--text-2); }
 .maplibregl-ctrl-attrib-button { filter: invert(0.85); }
 .has-panel .maplibregl-ctrl-bottom-right { right: 436px; }
 .hover-pop .maplibregl-popup-content { background: var(--card-solid); color: var(--text); border: 1px solid var(--line);

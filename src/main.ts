@@ -17,6 +17,7 @@ import { UtilityPanel } from './panel/utilityPanel';
 import { SearchBox } from './search/searchBox';
 import type { LngLat, SystemRecord, Trace } from './types/data';
 import { boundsOf } from './util/geo';
+import { fitPadding, overviewPadding } from './util/layout';
 import { readUrl, writeUrl } from './util/urlState';
 
 interface Selection {
@@ -98,7 +99,10 @@ class App {
   }
 
   private dismissIntro(): void {
+    if (document.body.classList.contains('intro-dismissed')) return;
     document.body.classList.add('intro-dismissed');
+    // On a phone the card was holding the country up; let it settle back to the middle.
+    if (!this.current && window.innerWidth <= 760) this.map.fitBounds(config.usBounds, { padding: overviewPadding(), duration: 900 });
   }
 
   /** Find the utility serving a point and show it. */
@@ -172,8 +176,7 @@ class App {
 
     const pts = [home, ...drawn.map((d) => d.source.point)];
     const [sw, ne] = boundsOf(pts);
-    const pad = window.innerWidth < 760 ? { top: 80, bottom: window.innerHeight * 0.5, left: 30, right: 30 } : { top: 100, bottom: 60, left: 60, right: 460 };
-    this.map.fitBounds([sw, ne], { padding: pad, maxZoom: 10, duration: 1400 });
+    this.map.fitBounds([sw, ne], { padding: fitPadding(), maxZoom: 10, duration: 1400 });
 
     // Draw the longest river trace automatically.
     const longest = [...traces.values()].sort((a, b) => b.miles - a.miles)[0];
@@ -187,8 +190,7 @@ class App {
     this.selection.showTrace(t);
     if (fly) {
       const pts = [...t.path, this.current!.home];
-      const pad = window.innerWidth < 760 ? { top: 80, bottom: window.innerHeight * 0.5, left: 30, right: 30 } : { top: 100, bottom: 60, left: 60, right: 460 };
-      this.map.fitBounds(boundsOf(pts), { padding: pad, duration: 1400 });
+      this.map.fitBounds(boundsOf(pts), { padding: fitPadding(), duration: 1400 });
     }
   }
 
@@ -202,7 +204,7 @@ class App {
     renderLegend(this.legend, 'overview');
     writeUrl({});
     document.title = 'Upstream · Where your tap water comes from';
-    this.map.fitBounds(config.usBounds, { padding: 40, duration: 1200 });
+    this.map.fitBounds(config.usBounds, { padding: overviewPadding(), duration: 1200 });
   }
 }
 
@@ -226,3 +228,4 @@ export function drawnSources(sys: SystemRecord): DrawnSource[] {
 
 void SOURCE_COLORS;
 new App();
+
