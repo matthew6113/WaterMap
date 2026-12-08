@@ -1,0 +1,51 @@
+name: deploy
+
+# Publishes the site to GitHub Pages with the latest data release.
+# Manual only for now: run it from the Actions tab once Pages is enabled
+# (Settings → Pages → Source: GitHub Actions).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Fetch data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download data-latest --repo "$GITHUB_REPOSITORY" -p data.tar.gz -D .cache
+          node scripts/fetch-data.mjs --from .cache/data.tar.gz
+      - name: Build
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

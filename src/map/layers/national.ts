@@ -2,6 +2,7 @@ import type { Map as MlMap, MapLayerMouseEvent } from 'maplibre-gl';
 import maplibregl from 'maplibre-gl';
 import { SOURCE_COLORS, SOURCE_LABELS, config } from '../../config';
 import { dataUrl, getJson } from '../../lookup/dataClient';
+import type { Manifest } from '../../types/data';
 import { escapeHtml, formatPeople, titleCase } from '../../util/format';
 
 /** [lon, lat, kind, population, pwsid, utility name] */
@@ -12,6 +13,12 @@ type SourceRow = [number, number, string, number, string, string];
  * per utility at its main estimated source, sized by population served.
  */
 export async function addNationalLayers(map: MlMap, onPick: (pwsid: string) => void): Promise<void> {
+  const manifest = await getJson<Manifest>('manifest.json').catch(() => undefined);
+  if (manifest?.serviceAreaTiles !== false) addServiceAreas(map);
+  await addSourcePoints(map, onPick);
+}
+
+function addServiceAreas(map: MlMap): void {
   map.addSource('service-areas', {
     type: 'vector',
     url: `pmtiles://${dataUrl('service_areas.pmtiles')}`,
@@ -26,7 +33,9 @@ export async function addNationalLayers(map: MlMap, onPick: (pwsid: string) => v
       'line-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0, 8, 0.25, 12, 0.4],
     },
   });
+}
 
+async function addSourcePoints(map: MlMap, onPick: (pwsid: string) => void): Promise<void> {
   let rows: SourceRow[] = [];
   try {
     rows = await getJson<SourceRow[]>('sources_points.json');

@@ -39,7 +39,7 @@ export interface Seller {
   sources: Source[];
 }
 
-export type MixKey = 'river' | 'reservoir' | 'groundwater' | 'spring' | 'purchased';
+export type MixKey = 'river' | 'reservoir' | 'groundwater' | 'spring' | 'purchased' | 'other';
 
 export interface SystemRecord {
   pwsid: string;
@@ -52,13 +52,16 @@ export interface SystemRecord {
   ownerType?: string;
   wholesaler: boolean;
   boundary: 'system' | 'modeled' | 'none';
-  hub: LngLat;
+  /** Service-area center; missing when EPA has no boundary or city for the utility. */
+  hub?: LngLat;
   bbox?: [number, number, number, number];
   cities?: string[];
   mix: Record<MixKey, number>;
   sources: Source[];
   sellers: Seller[];
   curated?: { note: string; citation: string; url?: string; asOf: string };
+  /** For wholesalers: how many utilities buy from it, and how many people they serve. */
+  sellsTo?: { count: number; population: number };
   quarter: string;
 }
 
@@ -70,7 +73,10 @@ export interface Trace {
   miles: number;
   /** Simplified path from the headwaters (first) to the source point (last). */
   path: LngLat[];
+  /** Where the river ends up, e.g. "Gulf of Mexico". */
   outlet?: string;
+  outletClass?: 'atlantic' | 'gulf' | 'pacific' | 'greatlakes' | 'hudson' | 'closed';
+  headwaterPoint?: LngLat;
   basin?: {
     areaSqMi: number;
     states: string[];
@@ -98,6 +104,8 @@ export interface Manifest {
   built: string;
   quarter: string;
   lookupZoom: number;
+  /** False when the build had no tippecanoe and service_areas.pmtiles is missing. */
+  serviceAreaTiles?: boolean;
   counts: Record<string, number>;
   sources: Array<{ name: string; url: string; retrieved?: string; license: string }>;
 }

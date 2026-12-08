@@ -1,0 +1,21 @@
+/* Document pages: About, Sources, Utilities by state. */
+body.doc { overflow: auto; height: auto; background: radial-gradient(1200px 600px at 70% -10%, #13314a 0%, transparent 60%), var(--ink); }
+body.doc .topbar { position: sticky; top: 0; background: rgba(10, 20, 32, 0.82); backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line); padding: 12px clamp(16px, 4vw, 40px); }
+.doc main { max-width: 760px; margin: 0 auto; padding: 48px clamp(18px, 5vw, 40px) 96px; }
+.doc h1 { font-size: clamp(34px, 6vw, 54px); line-height: 1.04; margin: 8px 0 18px; }
+.doc h2 { font-family: var(--display); font-weight: 600; font-size: 26px; margin: 48px 0 10px; }
+.doc h3 { font-size: 16px; margin: 28px 0 6px; color: var(--text); }
+.doc p, .doc li { color: var(--text-2); line-height: 1.65; font-size: 16px; }
+.doc li { margin: 6px 0; }
+.doc a { color: var(--accent); }
+.doc strong { color: var(--text); }
+.doc .callout { border: 1px solid var(--line); background: var(--card); border-radius: 14px; padding: 16px 18px; margin: 22px 0; }
+.doc table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
+.doc th, .doc td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--text-2); }
+.doc th { color: var(--text); font-weight: 600; }
+.doc td.num, .doc th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.doc .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.doc .states-grid { columns: 3 180px; padding: 0; list-style: none; }
+.doc .states-grid li { margin: 4px 0; break-inside: avoid; }
+.doc footer { margin-top: 64px; font-size: 13px; color: var(--text-2); }

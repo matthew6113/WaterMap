@@ -1,10 +1,10 @@
 import { CONFIDENCE_LABELS, SOURCE_COLORS, SOURCE_LABELS } from '../config';
 import type { Candidate } from '../lookup/pointToSystem';
 import type { LngLat, MixKey, Source, SystemRecord, Trace } from '../types/data';
-import { escapeHtml, formatMiles, formatPeople, titleCase } from '../util/format';
+import { escapeHtml, formatMiles, formatNumber, formatPeople, titleCase } from '../util/format';
 import { milesBetween } from '../util/geo';
 
-const MIX_ORDER: MixKey[] = ['river', 'reservoir', 'groundwater', 'spring', 'purchased'];
+const MIX_ORDER: MixKey[] = ['river', 'reservoir', 'groundwater', 'spring', 'purchased', 'other'];
 
 export interface PanelHandlers {
   onClose(): void;
@@ -77,6 +77,7 @@ export class UtilityPanel {
       <p class="meta">
         <span>Serves ${sys.population > 0 ? formatPeople(sys.population) + ' people' : 'other utilities'}</span>
         ${sys.cities?.length ? `<span>${escapeHtml(sys.cities.slice(0, 3).map(titleCase).join(', '))}</span>` : ''}
+        ${sys.sellsTo ? `<span>Sells to ${formatNumber(sys.sellsTo.count)} utilit${sys.sellsTo.count === 1 ? 'y' : 'ies'}${sys.sellsTo.population ? ` serving ${formatPeople(sys.sellsTo.population)}` : ''}</span>` : ''}
         <span class="mono">${sys.pwsid}</span>
       </p>
       <div class="headline">${headline}</div>
@@ -146,7 +147,7 @@ function mixBar(sys: SystemRecord): string {
       <h3>Your supply</h3>
       <div class="mixbar">${segs}</div>
       <ul class="mixlegend">${legend}</ul>
-      <p class="small muted">Share of the active sources EPA lists for this utility, not of the volume they supply.
+      <p class="small muted">Share of this utility's distinct sources (each river, lake, well field or seller counts once), not of the volume each supplies.
       EPA records its main source as <em>${escapeHtml(sys.primarySourceLabel.toLowerCase())}</em>.</p>
     </section>`;
 }
@@ -219,6 +220,7 @@ function upstreamSection(all: Flat[], traces: Map<string, Trace>): string {
       <li class="upstream-card">
         <div class="upstream-title">${escapeHtml(t.river)}</div>
         <div class="upstream-stat"><b>${formatMiles(t.miles)}</b> up to its headwaters${t.headwater ? ` near ${escapeHtml(t.headwater)}` : ''}</div>
+        ${t.outlet ? `<div class="upstream-stat">Flows on to the <b>${escapeHtml(t.outlet.replace(/^a /, ''))}</b></div>` : ''}
         ${t.basin ? `<div class="upstream-stat">Drains <b>${formatPeople(t.basin.areaSqMi)} sq mi</b>${t.basin.states.length ? ` across ${t.basin.states.length} state${t.basin.states.length > 1 ? 's' : ''}` : ''}</div>` : ''}
         <button class="link" data-action="trace" data-value="${escapeHtml(t.id)}">Trace it on the map →</button>
       </li>`,

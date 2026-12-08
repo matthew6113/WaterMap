@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sources &amp; licenses · Upstream</title>
+    <meta name="description" content="The public datasets behind Upstream, and their licenses." />
+    <meta name="theme-color" content="#0a1420" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c5 7 9 11.5 9 16.5A9 9 0 0 1 7 19.5C7 14.5 11 10 16 3z' fill='%234fd1e8'/%3E%3C/svg%3E" />
+    <script type="module" src="/src/pages/page.ts"></script>
+  </head>
+  <body class="doc">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Upstream home">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c5 7 9 11.5 9 16.5A9 9 0 0 1 7 19.5C7 14.5 11 10 16 3z" /></svg>
+        <span>Upstream</span>
+      </a>
+      <nav class="links">
+        <a href="./">Map</a>
+        <a href="states/">By state</a>
+        <a href="about.html">About</a>
+      </nav>
+    </header>
+    <main>
+      <p class="eyebrow">Sources &amp; coverage</p>
+      <h1 class="display">Built from public data</h1>
+      <p>Upstream's data is rebuilt from these sources by an open pipeline. US Government works are in the
+        public domain; the basemap is © OpenStreetMap contributors.</p>
+
+      <h2>Water systems and sources</h2>
+      <table>
+        <thead><tr><th>Dataset</th><th>Used for</th><th>License</th></tr></thead>
+        <tbody>
+          <tr><td><a href="https://echo.epa.gov/tools/data-downloads/sdwa-download-summary">EPA Safe Drinking Water Information System</a> (via ECHO)</td>
+            <td>Utilities, population served, source facilities and what they're named, purchase connections</td><td>Public domain</td></tr>
+          <tr><td><a href="https://github.com/USEPA/ORD_SAB_Model">EPA Office of Research and Development service-area boundaries</a></td>
+            <td>Which utility serves a point; the buyer–seller table fills gaps in purchase records</td><td>Public domain</td></tr>
+          <tr><td><a href="https://www.epa.gov/waterdata/nhdplus-national-data">NHDPlus Version 2.1</a> (EPA and USGS)</td>
+            <td>Rivers, lakes and reservoirs; flow; upstream traces; watershed outlines</td><td>Public domain</td></tr>
+          <tr><td><a href="https://www.sciencebase.gov/catalog/item/63140610d34e36012efa385d">USGS Principal Aquifers of the United States</a></td>
+            <td>Naming the aquifer under a utility</td><td>Public domain</td></tr>
+          <tr><td><a href="https://www.census.gov/geographies/reference-files.html">US Census Bureau gazetteer and cartographic boundary files</a></td>
+            <td>ZIP code and place search; state outlines</td><td>Public domain</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Map</h2>
+      <table>
+        <thead><tr><th>Dataset</th><th>Used for</th><th>License</th></tr></thead>
+        <tbody>
+          <tr><td><a href="https://openfreemap.org/">OpenFreeMap</a> vector tiles, <a href="https://openmaptiles.org/">OpenMapTiles</a> schema</td>
+            <td>Basemap</td><td>Tiles: free to use; <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> (ODbL)</td></tr>
+          <tr><td><a href="https://maplibre.org/">MapLibre GL JS</a>, <a href="https://protomaps.com/docs/pmtiles">PMTiles</a></td>
+            <td>Map rendering</td><td>BSD-3-Clause</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Coverage</h2>
+      <ul>
+        <li>Community water systems in the 50 states, DC, Puerto Rico, US territories and on tribal lands,
+          as listed in the latest SDWIS quarter.</li>
+        <li>Service-area boundaries exist for most systems, but not every one; a system without one can't
+          be found by clicking the map.</li>
+        <li>Rivers and upstream traces cover the lower 48 states. Alaska, Hawaii and the territories show
+          utilities and groundwater, but not river traces.</li>
+        <li>Hand-checked sources: a small number of large utilities so far, listed in the
+          <a href="https://github.com/matthew6113/WaterMap/blob/HEAD/pipeline/curated/sources_overrides.yaml">overrides file</a>.</li>
+      </ul>
+      <footer><a href="about.html">How we estimate</a> · <a href="states/">Utilities by state</a></footer>
+    </main>
+  </body>
+</html>

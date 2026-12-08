@@ -117,7 +117,7 @@ class App {
     try {
       const sys = await getSystem(stateOfPwsid(pwsid), pwsid);
       if (seq !== this.seq) return;
-      const at = home ?? sys.hub;
+      const at: LngLat = home ?? sys.hub ?? sys.sources[0]?.point ?? [-98.5, 39.8];
       this.selection?.clear();
       this.selection?.setHome(at);
       const cands = await systemsAt(at).catch(() => []);

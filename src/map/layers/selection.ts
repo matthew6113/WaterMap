@@ -34,7 +34,7 @@ export class SelectionLayers {
 
   constructor(private readonly map: MlMap, beforeId?: string) {
     const add = (id: string) => map.addSource(id, { type: 'geojson', data: empty() });
-    ['sel-basin', 'sel-area', 'sel-halos', 'sel-links', 'sel-trace', 'sel-points', 'sel-home'].forEach(add);
+    ['sel-basin', 'sel-area', 'sel-halos', 'sel-links', 'sel-link-labels', 'sel-trace', 'sel-points', 'sel-home'].forEach(add);
 
     map.addLayer({
       id: 'sel-basin-fill', type: 'fill', source: 'sel-basin',
@@ -82,11 +82,11 @@ export class SelectionLayers {
       paint: { 'line-color': colorExpr, 'line-width': 2, 'line-opacity': 0.9, 'line-dasharray': [2, 2] },
     });
     map.addLayer({
-      id: 'sel-links-label', type: 'symbol', source: 'sel-links',
-      filter: ['get', 'labeled'],
+      // Labels sit on points at each line's middle: line-center placement repeats per tile.
+      id: 'sel-links-label', type: 'symbol', source: 'sel-link-labels',
       layout: {
-        'symbol-placement': 'line-center', 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Regular'],
-        'text-size': 11, 'text-offset': [0, -0.8], 'text-allow-overlap': false,
+        'text-field': ['get', 'label'], 'text-font': ['Noto Sans Regular'],
+        'text-size': 11, 'text-offset': [0, -0.9], 'text-allow-overlap': false,
       },
       paint: { 'text-color': '#dce7f3', 'text-halo-color': '#0a1420', 'text-halo-width': 1.6 },
     });
@@ -123,7 +123,7 @@ export class SelectionLayers {
 
   clear(): void {
     cancelAnimationFrame(this.anim);
-    ['sel-basin', 'sel-area', 'sel-halos', 'sel-links', 'sel-trace', 'sel-points', 'sel-home'].forEach((id) =>
+    ['sel-basin', 'sel-area', 'sel-halos', 'sel-links', 'sel-link-labels', 'sel-trace', 'sel-points', 'sel-home'].forEach((id) =>
       this.set(id, empty()),
     );
     this.traceFlow.setData(linesFromPaths([]));
@@ -177,8 +177,7 @@ export class SelectionLayers {
           return {
             type: 'Feature',
             properties: {
-              kind: d.kind, dashed: d.dashed, labeled: f === 1 && labeled.has(i),
-              label: `~${formatMiles(miles[i])}`,
+              kind: d.kind, dashed: d.dashed,
             },
             geometry: { type: 'LineString', coordinates: arc.slice(0, n) },
           };
@@ -188,6 +187,14 @@ export class SelectionLayers {
       else {
         this.set('sel-points', points);
         this.set('sel-halos', halos);
+        this.set('sel-link-labels', {
+          type: 'FeatureCollection',
+          features: [...labeled].map((i) => ({
+            type: 'Feature',
+            properties: { label: `~${formatMiles(miles[i])}` },
+            geometry: { type: 'Point', coordinates: arcs[i][Math.floor(arcs[i].length / 2)] },
+          })),
+        });
       }
     };
     this.anim = requestAnimationFrame(frame);

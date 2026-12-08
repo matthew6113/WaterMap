@@ -1,0 +1,84 @@
+name: data-build
+
+# Builds the site's data directory from the staged sources (release `staged-v1`)
+# and publishes it as data.tar.gz on the `data-latest` release, which deploy.yml uses.
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - "pipeline/upstream_pipeline/**"
+      - "!pipeline/upstream_pipeline/stage.py"
+      - "!pipeline/upstream_pipeline/probe.py"
+      - "pipeline/curated/**"
+      - ".github/workflows/data-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  STAGED_TAG: staged-v1
+  DATA_TAG: data-latest
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Install tippecanoe
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential libsqlite3-dev zlib1g-dev >/dev/null
+          git clone --depth 1 https://github.com/felt/tippecanoe.git /tmp/tippecanoe
+          make -C /tmp/tippecanoe -j4 >/dev/null
+          sudo make -C /tmp/tippecanoe install >/dev/null
+          tippecanoe --version
+
+      - name: Download staged sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p pipeline/.cache/staged
+          gh release download "$STAGED_TAG" --repo "$GITHUB_REPOSITORY" -D pipeline/.cache/staged \
+            -p '*.parquet' -p 'sdwa_quarter.txt'
+          ls -la pipeline/.cache/staged
+
+      - name: Test
+        working-directory: pipeline
+        run: uv run pytest -q
+
+      - name: Build
+        working-directory: pipeline
+        run: |
+          set -o pipefail
+          uv run python -m upstream_pipeline build 2>&1 | tee ../build.log
+
+      - name: Package
+        run: |
+          tar -C pipeline/out -czf data.tar.gz data
+          ls -la data.tar.gz
+          du -sh pipeline/out/data
+          cat pipeline/out/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$DATA_TAG" >/dev/null 2>&1 || \
+            gh release create "$DATA_TAG" --prerelease --target "$GITHUB_SHA" \
+              --title "Site data (latest build)" --notes "Built by data-build.yml from staged-v1."
+          files=(build.log)
+          [ -f data.tar.gz ] && files+=(data.tar.gz)
+          [ -f pipeline/out/report.md ] && files+=(pipeline/out/report.md)
+          [ -f pipeline/out/stats.json ] && files+=(pipeline/out/stats.json)
+          gh release upload "$DATA_TAG" "${files[@]}" --clobber

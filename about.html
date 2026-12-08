@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>About · Upstream</title>
+    <meta name="description" content="How Upstream estimates where your tap water comes from, and what it can't tell you." />
+    <meta name="theme-color" content="#0a1420" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c5 7 9 11.5 9 16.5A9 9 0 0 1 7 19.5C7 14.5 11 10 16 3z' fill='%234fd1e8'/%3E%3C/svg%3E" />
+    <script type="module" src="/src/pages/page.ts"></script>
+  </head>
+  <body class="doc">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Upstream home">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c5 7 9 11.5 9 16.5A9 9 0 0 1 7 19.5C7 14.5 11 10 16 3z" /></svg>
+        <span>Upstream</span>
+      </a>
+      <nav class="links">
+        <a href="./">Map</a>
+        <a href="states/">By state</a>
+        <a href="sources.html">Sources</a>
+      </nav>
+    </header>
+    <main>
+      <p class="eyebrow">About</p>
+      <h1 class="display">Where does your tap water come from?</h1>
+      <p>Upstream estimates which utility serves a place, where that utility gets its water, who it buys
+        water from, and how far upstream the river behind it begins. It covers the 50,000 or so community
+        water systems in the United States, using public data from the EPA, the USGS and the Census Bureau.</p>
+
+      <div class="callout">
+        <p><strong>Every location on this map is an estimate.</strong> The EPA doesn't publish the
+          locations of drinking-water intakes and wells, for security reasons, and neither do we. A source
+          marker shows the river, lake or aquifer a utility draws from, rounded to about a kilometer and
+          drawn with a halo that shows how unsure we are. It never marks a facility.</p>
+      </div>
+
+      <h2 id="what">What you see</h2>
+      <ul>
+        <li><strong>Your utility.</strong> The community water system whose service area contains the point
+          you searched or clicked.</li>
+        <li><strong>Your supply.</strong> The mix of the utility's distinct sources: each river, lake or
+          reservoir, well field, spring or seller counts once. Utilities report which sources they use, not
+          how much water comes from each, so this is not a share of volume.</li>
+        <li><strong>Lines.</strong> A solid line leads to a source the utility runs itself when we're
+          confident where it is. A dashed line leads to water the utility buys, or to a source whose location
+          is a rough guess. Each line is labeled with its straight-line distance.</li>
+        <li><strong>Upstream.</strong> For rivers and reservoirs, we follow the river's main stem from the
+          source up to its headwaters, and show the miles, the states that drain into it and an approximate
+          outline of its watershed.</li>
+        <li><strong>The opening map.</strong> Rivers carrying more than about 800 cubic feet per second, with
+          pulses flowing downstream. Their color shows where the water ends up: the Atlantic, the Gulf of
+          Mexico, the Pacific, the Great Lakes, Hudson Bay, or a closed basin with no outlet to the sea.</li>
+      </ul>
+
+      <h2 id="method">How we estimate</h2>
+      <h3>Finding your utility</h3>
+      <p>We look up the point in the EPA's community water system service-area boundaries. Some are drawn by
+        utilities or states; others are modeled by the EPA from parcels and other data. When several overlap,
+        we prefer a drawn boundary, then a utility that serves homes directly, then the smallest area. If no
+        boundary covers a point, the home may be on a private well.</p>
+      <h3>Surface water</h3>
+      <p>Utilities register each intake with a name, like “INTAKE 1 - LK ALAN HENRY”. We clean up the name,
+        expand abbreviations, and look for a river or lake with that name in the USGS National Hydrography
+        Dataset near the utility. When a name doesn't identify any water body, we use the biggest river or lake
+        touching the service area.</p>
+      <h3>Groundwater</h3>
+      <p>We group all of a utility's wells into one marker at the center of its service area, and name the
+        USGS principal aquifer beneath it.</p>
+      <h3>Purchased water</h3>
+      <p>Utilities that buy water record which system they buy from. We follow those links up to three
+        steps, so a city that buys from a regional wholesaler shows the wholesaler's own sources too.</p>
+      <h3>Checked by hand</h3>
+      <p>Long aqueducts, well fields far from town and intakes with uninformative names defeat the matching.
+        For some large utilities we checked sources by hand against the utility's own published description
+        and say so in the panel.</p>
+
+      <h2 id="confidence">Confidence</h2>
+      <table>
+        <thead><tr><th>Badge</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td>Documented</td><td>Checked by hand against the utility's own published description.</td></tr>
+          <tr><td>Matched</td><td>One clear match between the facility name and a nearby river or lake.</td></tr>
+          <tr><td>Likely</td><td>A weaker or more distant match, or the only big water body next to the utility; or groundwater placed at the service area.</td></tr>
+          <tr><td>Rough guess</td><td>We know the kind of source but not where it is.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="limits">What this can't tell you</h2>
+      <ul>
+        <li>How much water comes from each source, which changes with season and drought.</li>
+        <li>Whether your water is safe to drink. For that, read your utility's annual water quality report
+          (Consumer Confidence Report).</li>
+        <li>Anything about private wells, which more than 40 million Americans rely on.</li>
+        <li>Water that utilities trade without recording it, or sources added since the data was published.</li>
+      </ul>
+
+      <h2 id="corrections">Corrections</h2>
+      <p>If your utility's sources look wrong, please open an issue on the
+        <a href="https://github.com/matthew6113/WaterMap/issues">project's GitHub page</a> with a link to the
+        utility's water quality report or website, and we'll add a hand-checked entry.</p>
+
+      <footer>Upstream is an independent project. It is not affiliated with the EPA, the USGS or any water utility.
+        See <a href="sources.html">sources and licenses</a>.</footer>
+    </main>
+  </body>
+</html>
